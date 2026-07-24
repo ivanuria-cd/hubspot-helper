@@ -958,3 +958,47 @@ corregidos sin cambiar el comportamiento:
 Verificado en sandbox: typecheck node+web y los specs de hooks (`useCrmOverview`, `useDashboardStatus`) en verde; los
 specs `.tsx` (`WelcomeScreen`, `WelcomeImportExport`, `CrmOverviewScreen`) se validan en la máquina del usuario (el
 sandbox no los ejecuta por el arranque jsdom+MUI).
+
+## 38. `associatedObjects` a objetos custom, resuelto por entorno (PROPUESTO — pendiente de validación, 2026-07-23)
+
+**38.1 Síntoma (reportado 2026-07-23).** Al aplicar un objeto custom cuyas `associatedObjects` incluyen **otro objeto
+custom**, HubSpot rechaza la petición: si la asociación va por `name` → «Invalid input JSON: Unable to infer object type
+from: {name}»; si va por el `objectTypeId` de otro entorno → «Invalid object type ID {id} for portal N». Casos reales
+del portal: `cansinos.associatedObjects = ["contacts","ballenas","ratones","barajas"]` (por name) y
+`barajas.associatedObjects = ["contacts","2-205878676","2-204240190"]` (ids de ballenas/ratones en sandbox).
+
+**38.2 Causa.** `associatedObjects` guarda el objeto asociado como string; para custom, el catálogo lo da por `name`
+(SPEC-0006 §58) o quedó un `objectTypeId` de un entorno (legacy). `createSchemaBody`/`updateSchemaBody` (`changes.ts`)
+lo meten **tal cual** en el payload. Las asociaciones a objetos **estándar** (`contacts`/`companies`/`deals`…) son
+estables; las asociaciones a objetos **custom** no (el `name` no es un id válido para la API; el `objectTypeId` difiere
+por entorno). Es el mismo patrón de §34, SPEC-0006 §58 y SPEC-0008 §41/§42, ahora en `associatedObjects`.
+
+**38.3 Decisión.** La asociación a un objeto custom se guarda por `name` (estable) y se **resuelve al `objectTypeId` del
+entorno destino al aplicar** (`createSchema`/`updateSchema`). Las asociaciones a estándar se dejan intactas.
+
+**38.4 Implementación (`custom-objects/service.ts`, `applyChange`).** Antes de `createSchema`/`updateSchema`, reescribir
+`payload.associatedObjects`: para cada entrada, si es estándar (nombre estándar conocido o `0-*`) → tal cual; si es
+custom (name o `2-*`) → resolver al `objectTypeId` del entorno destino con `listSchemas(env)` (buscar por
+`name === assoc || objectTypeId === assoc`, cacheado). Si el objeto asociado no existe en ese entorno → error claro «el
+objeto asociado «{assoc}» no existe en {entorno}; créalo primero» en vez del error opaco de HubSpot. Reutiliza el mismo
+`listSchemas`/caché ya presentes en el servicio (§34).
+
+**38.5 Modelo / catálogo.** El selector de asociaciones del `ObjectWizard` usa `objects:list`, que tras SPEC-0006 §58 da
+el `name` para custom → las asociaciones nuevas se guardan por `name` (coherente). No cambia el tipo
+`CustomObjectDefinition` (associatedObjects sigue `string[]`; el contenido pasa a ser name para custom).
+
+**38.6 Normalización del estado existente.** Las definiciones con `associatedObjects` por `objectTypeId` legacy (p. ej.
+`barajas` con ids de sandbox) se normalizan a `name` vía MCP (`custom_objects_upsert_draft`) para dejar el estado
+consistente; `cansinos` ya usa names. Tras la normalización + este cambio, ambos aplican en los dos entornos.
+
+**38.7 Casos límite.** Objeto asociado ausente en el entorno destino → error claro (no «Invalid object type ID» /
+«Unable to infer»). Asociaciones a estándar intactas. El `objectTypeId` legacy de un entorno se acepta si coincide con
+ese entorno (fallback), pero la normalización a name es lo recomendado.
+
+**38.8 Tests.** `custom-objects/service.spec`: `applyChange` de un objeto con `associatedObjects` que incluye un objeto
+custom por name → el payload enviado lleva el `objectTypeId` del entorno destino; estándar intactos; error claro si el
+asociado no existe en el entorno.
+
+**38.9 Alcance.** `custom-objects/service.ts` (resolución de `associatedObjects` en `applyChange`) + `service.spec`. Sin
+cambios de tipo, IPC ni UI. Normalización de datos por MCP (fuera de código). Requiere rebuild de la app/MCP;
+typecheck/suite en la máquina del usuario + validación funcional (aplicar cansinos/barajas en ambos entornos sin error).

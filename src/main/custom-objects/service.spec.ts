@@ -259,4 +259,28 @@ describe('createCustomObjectService', () => {
     expect(defs.map((d) => d.name).sort()).toEqual(['gadget', 'machine']);
     expect(defs.find((d) => d.name === 'machine')!.environments.sandbox.status).toBe('created');
   });
+
+  it('§38: resuelve associatedObjects (objeto custom por name) al objectTypeId del entorno', async () => {
+    const createSchema = vi.fn((_body: unknown, _environment: 'sandbox' | 'production') =>
+      Promise.resolve({ status: 201, data: { objectTypeId: '2-new', fullyQualifiedName: 'p_x' } }),
+    );
+    const listSchemas = vi.fn((environment?: string) =>
+      Promise.resolve(
+        (environment === 'production'
+          ? [{ objectTypeId: '2-ballenas-prod', name: 'ballenas' }]
+          : [{ objectTypeId: '2-ballenas-sb', name: 'ballenas' }]) as never,
+      ),
+    );
+    const { service } = makeService({ listSchemas, createSchema }, 'production');
+    service.upsertDraft({
+      projectId: 'p1',
+      definition: { ...draft, name: 'cansinos', associatedObjects: ['contacts', 'ballenas'] },
+    });
+    await service.syncHubspot({ projectId: 'p1' });
+    const changeId = firstDef(service).environments.production.pendingChange!.id;
+    await service.applyChange({ projectId: 'p1', changeId, environment: 'production' });
+    const body = createSchema.mock.calls[0]?.[0] as unknown as { associatedObjects: string[] };
+    // «contacts» (estándar) intacto; «ballenas» resuelto al objectTypeId de producción.
+    expect(body.associatedObjects).toEqual(['contacts', '2-ballenas-prod']);
+  });
 });

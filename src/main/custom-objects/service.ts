@@ -21,7 +21,8 @@ import {
 } from '@shared/types/custom-objects';
 import { CUSTOM_OBJECT_ENVIRONMENTS } from '@shared/types/custom-objects';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
-import type { SchemasApi } from '../connectors/hubspot/schemas';
+import type { RemoteSchema, SchemasApi } from '../connectors/hubspot/schemas';
+import { STANDARD_OBJECTS } from '../connectors/hubspot/objects';
 import { hubspotErrorMessage as sharedHubspotErrorMessage } from '../connectors/hubspot/errors';
 import type { CustomObjectStore } from './store';
 import type { CustomObjectsDriveState } from './drive-state';
@@ -75,6 +76,53 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
     deps.store,
     isoNow,
   );
+
+  // SPEC-0007 §38: las asociaciones a objetos custom se guardan por `name` y se resuelven al
+  // objectTypeId del entorno destino al aplicar. Las estándar (contacts…/`0-*`) pasan tal cual.
+  const standardObjectNames = new Set(STANDARD_OBJECTS.map((o) => o.objectType));
+  const schemasCache = new Map<string, Promise<RemoteSchema[]>>();
+
+  function schemasForEnv(projectId: string, env: HubSpotEnvironment): Promise<RemoteSchema[]> {
+    const key = `${projectId}|${env}`;
+    let pending = schemasCache.get(key);
+    if (!pending) {
+      pending = deps.schemasApiFor(projectId).listSchemas(env);
+      schemasCache.set(key, pending);
+    }
+    return pending;
+  }
+
+  async function resolveAssociations(
+    projectId: string,
+    associated: string[],
+    env: HubSpotEnvironment,
+  ): Promise<string[]> {
+    const resolved: string[] = [];
+    for (const assoc of associated) {
+      if (standardObjectNames.has(assoc) || /^0-\d+$/.test(assoc)) {
+        resolved.push(assoc);
+        continue;
+      }
+      const remotes = await schemasForEnv(projectId, env);
+      const match = remotes.find((r) => r.name === assoc || r.objectTypeId === assoc);
+      if (!match) {
+        throw new Error(`El objeto asociado «${assoc}» no existe en ${env}; créalo primero.`);
+      }
+      resolved.push(match.objectTypeId);
+    }
+    return resolved;
+  }
+
+  /** Devuelve el body con `associatedObjects` resuelto al objectTypeId del entorno destino (§38). */
+  async function withResolvedAssociations(
+    projectId: string,
+    body: Record<string, unknown>,
+    env: HubSpotEnvironment,
+  ): Promise<Record<string, unknown>> {
+    const associated = body.associatedObjects as string[] | undefined;
+    if (!associated?.length) return body;
+    return { ...body, associatedObjects: await resolveAssociations(projectId, associated, env) };
+  }
 
   function listDefinitions(input: ObjectsListSchemasInput): CustomObjectDefinition[] {
     return deps.store.get(input.projectId).definitions;
@@ -183,7 +231,8 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
         nextEnv = { status: 'absent' };
       } else if (current.objectTypeId) {
         // Existe en el entorno destino -> actualizar.
-        await api.updateSchema(current.objectTypeId, updateSchemaBody(def), env);
+        const body = await withResolvedAssociations(input.projectId, updateSchemaBody(def), env);
+        await api.updateSchema(current.objectTypeId, body, env);
         nextEnv = {
           status: 'created',
           objectTypeId: current.objectTypeId,
@@ -191,7 +240,8 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
         };
       } else {
         // No existe en el entorno destino -> crear (aquí estaba el bug: antes intentaba update).
-        const response = await api.createSchema(createSchemaBody(def), env);
+        const body = await withResolvedAssociations(input.projectId, createSchemaBody(def), env);
+        const response = await api.createSchema(body, env);
         const data = response.data as { objectTypeId?: string; fullyQualifiedName?: string };
         nextEnv = {
           status: 'created',
@@ -203,9 +253,12 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
       // Defensa (patrón SPEC-0006 §38): el create chocó con «ya existe» -> reconciliar y actualizar.
       if (change.operation !== 'archive' && isAlreadyExists(error)) {
         try {
-          const remote = (await api.listSchemas(env)).find((r) => r.name === def.name);
+          const remote = (await schemasForEnv(input.projectId, env)).find(
+            (r) => r.name === def.name,
+          );
           if (!remote) return { success: false, error: hubspotErrorMessage(error) };
-          await api.updateSchema(remote.objectTypeId, updateSchemaBody(def), env);
+          const body = await withResolvedAssociations(input.projectId, updateSchemaBody(def), env);
+          await api.updateSchema(remote.objectTypeId, body, env);
           nextEnv = {
             status: 'created',
             objectTypeId: remote.objectTypeId,
