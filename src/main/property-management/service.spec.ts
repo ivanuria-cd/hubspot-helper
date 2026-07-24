@@ -3,6 +3,7 @@ import { createPropertyService } from './service';
 import { createMemoryPropertyStore, type PropertyStore } from './store';
 import type { PropertiesApi, RemoteProperty } from '../connectors/hubspot/properties';
 import type { ObjectsApi } from '../connectors/hubspot/objects';
+import type { SchemasApi } from '../connectors/hubspot/schemas';
 import type { HubSpotObject } from '@shared/types/properties';
 
 let idCounter = 0;
@@ -27,11 +28,17 @@ function fakeObjects(objects: HubSpotObject[] = []): ObjectsApi {
   return { listObjects: vi.fn(() => Promise.resolve(objects)) };
 }
 
+function fakeSchemas(): SchemasApi {
+  return { listSchemas: vi.fn(() => Promise.resolve([])) } as unknown as SchemasApi;
+}
+
 function deps(store: PropertyStore, props: PropertiesApi, objs: ObjectsApi) {
   return {
     store,
     propertiesApiFor: () => props,
     objectsApiFor: () => objs,
+    schemasApiFor: () => fakeSchemas(),
+    activeEnvironment: () => 'production' as const,
     newId: () => `id-${(idCounter += 1)}`,
     now: () => '2026-06-11T00:00:00.000Z',
   };
@@ -1123,5 +1130,52 @@ describe('PropertyService (borrado de grupos, SPEC-0006 §33)', () => {
       success: false,
       error: 'Cambio no encontrado',
     });
+  });
+});
+
+describe('PropertyService (§58: objeto custom por name)', () => {
+  it('resuelve el name del objeto custom al objectTypeId del entorno destino al aplicar', async () => {
+    const createProperty = vi.fn(() => Promise.resolve({ status: 201, data: {} }));
+    const props: PropertiesApi = { ...fakeProperties([]), createProperty };
+    const schemas = {
+      listSchemas: vi.fn((env?: string) =>
+        Promise.resolve([
+          { objectTypeId: env === 'production' ? '2-prod' : '2-sb', name: 'ballenas' },
+        ]),
+      ),
+    } as unknown as SchemasApi;
+    const service = createPropertyService({
+      store: createMemoryPropertyStore(),
+      propertiesApiFor: () => props,
+      objectsApiFor: () => fakeObjects(),
+      schemasApiFor: () => schemas,
+      activeEnvironment: () => 'production',
+      newId: () => `id-${(idCounter += 1)}`,
+      now: () => '2026-06-11T00:00:00.000Z',
+    });
+    service.upsertEntry({
+      projectId: 'p1',
+      entry: {
+        objectType: 'ballenas',
+        name: 'Peso',
+        hubspotProperty: {
+          mode: 'new',
+          definition: {
+            hubspotName: 'peso',
+            label: 'Peso',
+            type: 'number',
+            fieldType: 'number',
+            groupName: '',
+          },
+        },
+        sources: [],
+      },
+    });
+    await service.syncHubspot({ projectId: 'p1' });
+    const entry = service.listEntries({ projectId: 'p1' })[0]!;
+    const change = entry.pendingChanges!.find((c) => c.operation === 'create')!;
+    await service.applyChange({ projectId: 'p1', changeId: change.id, environment: 'production' });
+    // Se usa el objectTypeId de PRODUCCIÓN (resuelto por name), no el name ni el id de sandbox.
+    expect(createProperty).toHaveBeenCalledWith('2-prod', expect.anything(), 'production');
   });
 });

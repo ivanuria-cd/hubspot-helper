@@ -24,7 +24,9 @@ interface RawSchema {
 }
 
 export function customObjectFromSchema(schema: RawSchema): HubSpotObject {
-  const objectType = schema.objectTypeId ?? schema.fullyQualifiedName ?? schema.name ?? '';
+  // objectType = `name` interno: estable entre entornos (SPEC-0006 §58). El `objectTypeId` difiere
+  // por portal, así que no sirve como identificador persistente de la entrada de propiedad.
+  const objectType = schema.name ?? schema.fullyQualifiedName ?? schema.objectTypeId ?? '';
   const label = schema.labels?.plural ?? schema.labels?.singular ?? schema.name ?? objectType;
   return { objectType, label, custom: true };
 }

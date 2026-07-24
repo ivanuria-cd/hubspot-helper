@@ -45,6 +45,8 @@ function setup(remote: Omit<RemoteProperty, 'objectType'>[] = []) {
     store: createMemoryPropertyStore(),
     propertiesApiFor: () => props,
     objectsApiFor: () => fakeObjects(),
+    schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
+    activeEnvironment: () => 'production',
     newId: () => `id-${(idCounter += 1)}`,
     now: () => '2026-07-02T00:00:00.000Z',
   });

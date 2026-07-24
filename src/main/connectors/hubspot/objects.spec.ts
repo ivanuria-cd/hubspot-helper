@@ -28,7 +28,8 @@ describe('catálogo de objetos', () => {
     );
     expect(objects).toHaveLength(STANDARD_OBJECTS.length + 1);
     const custom = objects.find((o) => o.custom);
-    expect(custom).toEqual({ objectType: '2-12345', label: 'Máquinas', custom: true });
+    // §58: el objeto custom se expone por su `name` interno (estable), no por el objectTypeId.
+    expect(custom).toEqual({ objectType: 'machine', label: 'Máquinas', custom: true });
   });
 
   it('si falla la Schemas API devuelve solo los estándar', async () => {

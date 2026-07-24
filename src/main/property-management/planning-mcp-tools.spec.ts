@@ -49,6 +49,8 @@ function setup() {
     store: createMemoryPropertyStore(),
     propertiesApiFor: () => fakeProperties(),
     objectsApiFor: () => fakeObjects(),
+    schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
+    activeEnvironment: () => 'production',
     newId: () => `id-${(n += 1)}`,
     now: () => '2026-07-07T00:00:00.000Z',
   });

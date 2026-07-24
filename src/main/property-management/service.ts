@@ -41,6 +41,9 @@ import type {
 } from '@shared/types/properties';
 import type { PropertiesApi, RemoteProperty } from '../connectors/hubspot/properties';
 import type { ObjectsApi } from '../connectors/hubspot/objects';
+import { STANDARD_OBJECTS } from '../connectors/hubspot/objects';
+import type { SchemasApi } from '../connectors/hubspot/schemas';
+import type { HubSpotEnvironment } from '@shared/types/hubspot';
 import { hubspotErrorMessage as sharedHubspotErrorMessage } from '../connectors/hubspot/errors';
 import type { PropertyStore } from './store';
 import type { HubSpotPropertyRef } from '@shared/types/properties';
@@ -74,6 +77,8 @@ export interface PropertyServiceDeps {
   store: PropertyStore;
   propertiesApiFor: (projectId: string) => PropertiesApi;
   objectsApiFor: (projectId: string) => ObjectsApi;
+  schemasApiFor: (projectId: string) => SchemasApi;
+  activeEnvironment: (projectId: string) => HubSpotEnvironment;
   newId: () => string;
   now: () => string;
 }
@@ -130,6 +135,32 @@ export function createPropertyService(deps: PropertyServiceDeps) {
     isoNow,
   );
 
+  // SPEC-0006 §58: las entradas guardan el `name` interno del objeto custom (estable entre entornos).
+  // La Properties API necesita el `objectTypeId` del entorno concreto; se resuelve por `name` vía
+  // `listSchemas` y se cachea por (projectId, environment). Los objetos estándar pasan tal cual.
+  const standardObjects = new Set(STANDARD_OBJECTS.map((o) => o.objectType));
+  const objectTypeCache = new Map<string, string>();
+
+  async function resolveObjectType(
+    projectId: string,
+    objectType: string,
+    environment?: HubSpotEnvironment,
+  ): Promise<string> {
+    if (standardObjects.has(objectType)) return objectType;
+    const env = environment ?? deps.activeEnvironment(projectId);
+    const cacheKey = `${projectId}|${env}|${objectType}`;
+    const cached = objectTypeCache.get(cacheKey);
+    if (cached) return cached;
+    const remotes = await deps.schemasApiFor(projectId).listSchemas(env);
+    // Acepta el `name` (nuevo) o el `objectTypeId` (entrada legacy §58.6) del propio entorno.
+    const match = remotes.find((r) => r.name === objectType || r.objectTypeId === objectType);
+    if (!match) {
+      throw new Error(`El objeto custom «${objectType}» no existe en ${env}; créalo primero.`);
+    }
+    objectTypeCache.set(cacheKey, match.objectTypeId);
+    return match.objectTypeId;
+  }
+
   function listObjects(input: ProjectScopedInput): Promise<HubSpotObject[]> {
     return deps.objectsApiFor(input.projectId).listObjects();
   }
@@ -137,18 +168,21 @@ export function createPropertyService(deps: PropertyServiceDeps) {
   async function listHubSpotProperties(
     input: HubSpotPropertiesInput,
   ): Promise<HubSpotPropertyDef[]> {
-    const remotes = await deps.propertiesApiFor(input.projectId).listProperties(input.objectType);
+    const objectType = await resolveObjectType(input.projectId, input.objectType);
+    const remotes = await deps.propertiesApiFor(input.projectId).listProperties(objectType);
     return remotes.map(toDef);
   }
 
-  function listGroups(input: GroupsListInput): Promise<HubSpotGroup[]> {
-    return deps.propertiesApiFor(input.projectId).listGroups(input.objectType);
+  async function listGroups(input: GroupsListInput): Promise<HubSpotGroup[]> {
+    const objectType = await resolveObjectType(input.projectId, input.objectType);
+    return deps.propertiesApiFor(input.projectId).listGroups(objectType);
   }
 
-  function createGroup(input: GroupCreateInput): Promise<HubSpotGroup> {
+  async function createGroup(input: GroupCreateInput): Promise<HubSpotGroup> {
+    const objectType = await resolveObjectType(input.projectId, input.objectType);
     return deps
       .propertiesApiFor(input.projectId)
-      .createGroup(input.objectType, { name: input.name, label: input.label });
+      .createGroup(objectType, { name: input.name, label: input.label });
   }
 
   function listEntries(input: EntriesListInput): PropertyEntry[] {
@@ -259,7 +293,13 @@ export function createPropertyService(deps: PropertyServiceDeps) {
     const remotes: RemoteProperty[] = [];
     const failedObjects = new Set<string>();
     const results = await Promise.allSettled(
-      objectTypes.map((objectType) => api.listProperties(objectType, environment)),
+      objectTypes.map(async (objectType) => {
+        // §58: el objectType de la entrada es el `name` (custom) o estándar; se resuelve al
+        // objectTypeId del entorno y se re-etiqueta con el original para que reconcileEntries empareje.
+        const resolved = await resolveObjectType(projectId, objectType, environment);
+        const props = await api.listProperties(resolved, environment);
+        return props.map((p) => ({ ...p, objectType }));
+      }),
     );
     results.forEach((result, index) => {
       if (result.status === 'fulfilled') remotes.push(...result.value);
@@ -380,11 +420,17 @@ export function createPropertyService(deps: PropertyServiceDeps) {
 
     const api = deps.propertiesApiFor(input.projectId);
     try {
+      // §58: resuelve el objectType (name custom o estándar) al objectTypeId del entorno DESTINO.
+      const objectType = await resolveObjectType(
+        input.projectId,
+        entry.objectType,
+        input.environment,
+      );
       if (change.operation === 'create') {
         const groupName = (change.payload as { groupName?: string }).groupName;
-        await ensureGroup(api, entry.objectType, groupName, input.environment);
+        await ensureGroup(api, objectType, groupName, input.environment);
         try {
-          await api.createProperty(entry.objectType, change.payload, input.environment);
+          await api.createProperty(objectType, change.payload, input.environment);
         } catch (error) {
           // El estado se reconcilia contra producción (§37); la propiedad puede existir ya en el
           // entorno destino (p. ej. sandbox). En ese caso, en vez de fallar, se reconcilia contra la
@@ -392,12 +438,12 @@ export function createPropertyService(deps: PropertyServiceDeps) {
           if (!isAlreadyExists(error)) throw error;
           const def = entry.hubspotProperty.definition;
           if (def) {
-            const remotes = await api.listProperties(entry.objectType, input.environment);
+            const remotes = await api.listProperties(objectType, input.environment);
             const remote = remotes.find((r) => r.name === def.hubspotName);
             if (remote) {
               for (const update of diffDefinition(entry.id, def, remote, changeFactory())) {
                 await api.patchProperty(
-                  entry.objectType,
+                  objectType,
                   def.hubspotName,
                   update.payload,
                   input.environment,
@@ -407,10 +453,10 @@ export function createPropertyService(deps: PropertyServiceDeps) {
           }
         }
       } else if (change.operation === 'delete') {
-        await api.deleteProperty(entry.objectType, entryDestName(entry), input.environment);
+        await api.deleteProperty(objectType, entryDestName(entry), input.environment);
       } else {
         await api.patchProperty(
-          entry.objectType,
+          objectType,
           entryDestName(entry),
           change.payload,
           input.environment,
@@ -558,7 +604,12 @@ export function createPropertyService(deps: PropertyServiceDeps) {
 
     const api = deps.propertiesApiFor(input.projectId);
     try {
-      const remotes = await api.listProperties(change.objectType, input.environment);
+      const objectType = await resolveObjectType(
+        input.projectId,
+        change.objectType,
+        input.environment,
+      );
+      const remotes = await api.listProperties(objectType, input.environment);
       const stillUsed = remotes.some((p) => p.groupName === change.groupName);
       if (stillUsed) {
         return {
@@ -566,7 +617,7 @@ export function createPropertyService(deps: PropertyServiceDeps) {
           error: 'El grupo no está vacío: mueve o archiva sus propiedades antes de borrarlo.',
         };
       }
-      await api.deleteGroup(change.objectType, change.groupName, input.environment);
+      await api.deleteGroup(objectType, change.groupName, input.environment);
     } catch (error) {
       return { success: false, error: hubspotErrorMessage(error) };
     }

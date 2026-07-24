@@ -2692,3 +2692,61 @@ usuario.
 (SPEC-0002 §31) y deja de pasar `messages` a `useDriveDoc` (SPEC-0004 §29). Sin cambios de i18n ni de
 comportamiento. Implementado 2026-07-14. Requiere rebuild de la app; typecheck/test en la máquina
 del usuario.
+
+## 58. Propiedades sobre objetos custom: referenciar por identificador estable entre entornos (PROPUESTO — pendiente de validación, 2026-07-23)
+
+**58.1 Síntoma (reportado 2026-07-23).** Al sincronizar/aplicar propiedades cuyo objeto es un objeto custom, HubSpot
+devuelve «Invalid object type ID 2-XXXXXXX for portal N» (la app lo mapea como «Permisos insuficientes: faltan
+scopes», que es el 403 genérico y despista).
+
+**58.2 Causa.** El catálogo (`connectors/hubspot/objects.ts`, `customObjectFromSchema`) expone cada objeto custom con
+`objectType = objectTypeId` (`2-XXXXXXX`). La entrada de propiedad guarda ese id en `entry.objectType`, y el conector
+lo mete en el path `/crm/properties/2026-03/{objectType}` (`listProperties`/`createProperty`/`patchProperty`/
+`deleteProperty`/`listGroups`/`createGroup`/`deleteGroup`). El `objectTypeId` es **distinto por entorno** (sandbox ≠
+producción); al reconciliar (`reconcileAgainst` → `listProperties(objectType, env)`) o aplicar en el entorno donde ese
+id no existe, HubSpot lo rechaza. Es el mismo patrón de id no estable que §34 (objetos custom) y SPEC-0008 §41 (forms),
+ahora en Propiedades→objeto custom. Los objetos estándar (`contacts`…) no sufren esto: su `objectType` es estable.
+
+**58.3 Decisión.** Las entradas (y grupos) referencian el objeto custom por su **`name` interno** (estable entre
+portales; único por portal, `^[a-z][a-z0-9_]*$`, SPEC-0007), no por el `objectTypeId`. La resolución
+`name → objectTypeId` del entorno concreto se hace en la capa de servicio al llamar a la Properties API (la API no
+acepta el name interno «a secas»: necesita `objectTypeId`/`fullyQualifiedName`, ambos por entorno).
+
+**58.4 Modelo / catálogo.**
+
+- `customObjectFromSchema` (objects.ts) pasa a exponer `objectType = schema.name` (name interno estable) para custom;
+  `label` sin cambio. `HubSpotObject` puede ganar un `objectTypeId?` informativo si la UI necesita mostrarlo.
+- `PropertyEntry.objectType` y los `objectType` de grupos contienen el **name interno** para custom (estable). Sin
+  cambio para estándar.
+
+**58.5 Resolución por entorno.**
+
+- `property-management/service.ts` resuelve el `objectType` efectivo antes de cada llamada a la Properties API: estándar
+  → tal cual; custom (name) → `objectTypeId` del entorno destino, obtenido de `listSchemas(env)` buscando por `name`,
+  **cacheado** por `(projectId, environment)`. Aplica a list/create/patch/delete de propiedades y a los grupos.
+- Se inyecta un resolver `objectTypeIdFor(name, environment)` (usa el conector de schemas de SPEC-0007). Si el objeto
+  custom no existe en ese entorno → error claro «el objeto custom «{name}» no existe en {entorno}; créalo primero», en
+  vez del «Invalid object type ID» opaco.
+
+**58.6 Migración.** Entradas/grupos existentes con `objectType = objectTypeId` (`2-XXXXXXX`): migración lazy — al
+leer/reconciliar, si `objectType` casa el patrón de id custom (`^\d+-\d+$`) y no es estándar, resolver su `name` (via
+`listSchemas` del entorno donde exista) y sustituirlo. Best-effort; si el id es de un entorno inaccesible, se deja y el
+siguiente sync lo reintenta.
+
+**58.7 Impacto.** `connectors/hubspot/objects.ts` (catálogo por name), `property-management/service.ts` (resolución por
+entorno + migración + caché), wiring (inyección del resolver de schemas por entorno), UI (el selector de objeto usa
+`label`; el `value` pasa de id a name, transparente si no muestra el id), tests. No cambia la Properties API ni el
+modelo de objetos custom (SPEC-0007); se apoya en su `objectTypeId` por entorno (§34).
+
+**58.8 Casos límite.** Objeto custom presente en un entorno y ausente en el otro → al reconciliar/aplicar en el que
+falta, error claro (no «Invalid object type ID»). La resolución por `name` es inequívoca (nombres únicos por portal), a
+diferencia de forms §41. Objetos estándar intactos.
+
+**58.9 Tests.** `connectors/hubspot/objects.spec` (custom → `objectType = name`), `property-management/service.spec`
+(resolución `name → objectTypeId` por entorno en list/apply; error claro si el objeto no existe en el entorno; migración
+id→name), fixtures. Reescritura con validación humana donde cambie el contrato (SPEC-0000 §8).
+
+**58.10 Alcance y relación.** SPEC-0006 + `connectors/hubspot/objects.ts`. Independiente de §34/§41 pero mismo patrón
+(id no estable → identificador estable + resolución por entorno). Requiere rebuild app/MCP; typecheck/suite en la
+máquina del usuario + validación funcional (una propiedad sobre un objeto custom: sincronizar y aplicar en ambos
+entornos sin el error).
