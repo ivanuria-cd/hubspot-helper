@@ -17,8 +17,19 @@ describe('Marketing Forms API v3', () => {
       fieldGroups: [
         {
           fields: [
-            { objectTypeId: '0-1', name: 'email', label: 'Email', fieldType: 'email', required: true },
-            { objectTypeId: '0-1', name: 'firstname', label: 'Nombre', fieldType: 'single_line_text' },
+            {
+              objectTypeId: '0-1',
+              name: 'email',
+              label: 'Email',
+              fieldType: 'email',
+              required: true,
+            },
+            {
+              objectTypeId: '0-1',
+              name: 'firstname',
+              label: 'Nombre',
+              fieldType: 'single_line_text',
+            },
           ],
         },
       ],
@@ -105,7 +116,11 @@ describe('Marketing Forms API v3', () => {
     const request = vi.fn(() =>
       Promise.resolve({
         status: 200,
-        data: { results: [{ id: 'f1', name: 'A', formType: 'hubspot', fieldGroups: [], legalConsentOptions: lco }] },
+        data: {
+          results: [
+            { id: 'f1', name: 'A', formType: 'hubspot', fieldGroups: [], legalConsentOptions: lco },
+          ],
+        },
       }),
     );
     let nowMs = 0;

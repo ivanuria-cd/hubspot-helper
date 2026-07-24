@@ -2,27 +2,32 @@
  * Servicio de gestión de objetos custom (SPEC-0007). Orquesta el store local de
  * definiciones, el conector de schemas de HubSpot, la reconciliación y la aplicación
  * de cambios. Nunca aplica cambios en HubSpot sin confirmación explícita y entorno.
+ * Estado y cambios pendientes POR ENTORNO (§34): `syncHubspot` reconcilia ambos entornos
+ * y `applyChange` decide create/update según el estado del entorno DESTINO.
  * Ref API: /crm-object-schemas/2026-03/schemas (SPEC-0007 §2, migrado a 2026-03 en §33).
  */
-import type {
-  CustomObjectDefinition,
-  CustomObjectsSyncResult,
-  ObjectApplyChangeInput,
-  ObjectChangeResult,
-  ObjectDeleteDraftInput,
-  ObjectDiscardChangeInput,
-  ObjectGetSchemaInput,
-  ObjectsListSchemasInput,
-  ObjectUpsertDraftInput,
-  SchemaChange,
+import {
+  emptyEnvironments,
+  type CustomObjectDefinition,
+  type CustomObjectsSyncResult,
+  type EnvSchemaState,
+  type ObjectApplyChangeInput,
+  type ObjectChangeResult,
+  type ObjectDeleteDraftInput,
+  type ObjectDiscardChangeInput,
+  type ObjectGetSchemaInput,
+  type ObjectsListSchemasInput,
+  type ObjectUpsertDraftInput,
 } from '@shared/types/custom-objects';
+import { CUSTOM_OBJECT_ENVIRONMENTS } from '@shared/types/custom-objects';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
 import type { SchemasApi } from '../connectors/hubspot/schemas';
 import { hubspotErrorMessage as sharedHubspotErrorMessage } from '../connectors/hubspot/errors';
 import type { CustomObjectStore } from './store';
 import type { CustomObjectsDriveState } from './drive-state';
-import { buildArchiveChange, cleanOptions, markApplied } from './changes';
-import { reconcileDefinitions } from './reconcile';
+import { buildArchiveChange, cleanOptions, createSchemaBody, updateSchemaBody } from './changes';
+import { reconcileEnvironment, summarize } from './reconcile';
+import { migrateDefinitions } from './migrate';
 import { createDriveMetaOps } from '../shared/drive-meta-ops';
 
 export interface CustomObjectServiceDeps {
@@ -33,10 +38,21 @@ export interface CustomObjectServiceDeps {
   now: () => string;
 }
 
-// Versión compartida en el conector (SPEC-0003 §19): añade el mapeo 401/403/429/409/400
-// del que esta feature carecía.
+// Versión compartida en el conector (SPEC-0003 §19): añade el mapeo 401/403/429/409/400.
 function hubspotErrorMessage(error: unknown): string {
   return sharedHubspotErrorMessage(error, 'El objeto');
+}
+
+/** Detecta el error de HubSpot «el objeto ya existe» para reconciliar y actualizar (patrón SPEC-0006 §38). */
+function isAlreadyExists(error: unknown): boolean {
+  const e = error as {
+    response?: { status?: number; data?: { category?: string; message?: string } };
+    message?: string;
+  };
+  const status = e?.response?.status;
+  const category = e?.response?.data?.category;
+  const message = e?.response?.data?.message ?? e?.message ?? '';
+  return status === 409 || category === 'OBJECT_ALREADY_EXISTS' || /already exists/i.test(message);
 }
 
 function sanitizeDefinition(
@@ -75,10 +91,8 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
     const definition: CustomObjectDefinition = {
       ...incoming,
       id: existing?.id ?? deps.newId(),
-      objectTypeId: existing?.objectTypeId,
-      fullyQualifiedName: existing?.fullyQualifiedName,
-      status: existing?.status ?? 'draft',
-      pendingChanges: existing?.pendingChanges ?? [],
+      environments: existing?.environments ?? emptyEnvironments(),
+      archiveRequested: existing?.archiveRequested,
       createdAt: existing?.createdAt ?? deps.now(),
       updatedAt: deps.now(),
     };
@@ -94,12 +108,17 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
     const state = deps.store.get(input.projectId);
     const def = state.definitions.find((d) => d.id === input.objectId);
     if (!def) return { success: false, error: 'Objeto no encontrado' };
-    if ((def.pendingChanges ?? []).some((c) => c.operation === 'archive')) {
-      return { success: true };
+    if (def.archiveRequested) return { success: true };
+    // El archivado se materializa como pendingChange `archive` en cada entorno donde el objeto exista.
+    const environments = { ...def.environments };
+    for (const env of CUSTOM_OBJECT_ENVIRONMENTS) {
+      const envState = def.environments[env];
+      environments[env] = envState.objectTypeId
+        ? { ...envState, pendingChange: buildArchiveChange(def, changeFactory()) }
+        : { ...envState, pendingChange: undefined };
     }
-    const change = buildArchiveChange(def, changeFactory());
     const definitions = state.definitions.map((d) =>
-      d.id === def.id ? { ...d, pendingChanges: [...(d.pendingChanges ?? []), change] } : d,
+      d.id === def.id ? { ...d, archiveRequested: true, environments } : d,
     );
     deps.store.set(input.projectId, { definitions });
     markChanged(input.projectId);
@@ -115,85 +134,95 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
     return { success: true };
   }
 
-  function syncHubspot(input: ObjectsListSchemasInput): Promise<CustomObjectsSyncResult> {
+  async function syncHubspot(input: ObjectsListSchemasInput): Promise<CustomObjectsSyncResult> {
+    const api = deps.schemasApiFor(input.projectId);
     const state = deps.store.get(input.projectId);
-    const environment = deps.activeEnvironment(input.projectId);
-    return deps
-      .schemasApiFor(input.projectId)
-      .listSchemas(environment)
-      .then((remotes) => {
-        const result = reconcileDefinitions(
-          state.definitions,
-          remotes,
-          environment,
+    const settled = await Promise.allSettled(
+      CUSTOM_OBJECT_ENVIRONMENTS.map((env) =>
+        api.listSchemas(env).then((remotes) => ({ env, remotes })),
+      ),
+    );
+    // Reconcilia cada entorno accesible; uno inaccesible conserva su estado previo.
+    let reconciled = state.definitions;
+    for (const result of settled) {
+      if (result.status === 'fulfilled') {
+        reconciled = reconcileEnvironment(
+          reconciled,
+          result.value.remotes,
+          result.value.env,
           changeFactory(),
         );
-        // SPEC-0007 §25: relectura del store tras el await (patrón SPEC-0006 §47).
-        const reconciledById = new Map(result.definitions.map((d) => [d.id, d]));
-        const fresh = deps.store.get(input.projectId);
-        deps.store.set(input.projectId, {
-          definitions: fresh.definitions.map((d) => reconciledById.get(d.id) ?? d),
-        });
-        markChanged(input.projectId);
-        return result.summary;
-      });
+      }
+    }
+    // SPEC-0007 §25: relectura del store tras el await (patrón SPEC-0006 §47).
+    const byId = new Map(reconciled.map((d) => [d.id, d]));
+    const fresh = deps.store.get(input.projectId);
+    deps.store.set(input.projectId, {
+      definitions: fresh.definitions.map((d) => byId.get(d.id) ?? d),
+    });
+    markChanged(input.projectId);
+    return summarize(reconciled);
   }
 
   async function applyChange(input: ObjectApplyChangeInput): Promise<ObjectChangeResult> {
+    const env = input.environment;
     const state = deps.store.get(input.projectId);
-    const def = state.definitions.find((d) =>
-      d.pendingChanges?.some((c) => c.id === input.changeId),
+    const def = state.definitions.find(
+      (d) => d.environments[env].pendingChange?.id === input.changeId,
     );
-    const change = def?.pendingChanges?.find((c) => c.id === input.changeId);
+    const change = def?.environments[env].pendingChange;
     if (!def || !change) return { success: false, error: 'Cambio no encontrado' };
 
     const api = deps.schemasApiFor(input.projectId);
-    let nextDef: CustomObjectDefinition = def;
+    const current = def.environments[env];
+    let nextEnv: EnvSchemaState;
 
     try {
-      if (change.operation === 'create') {
-        const response = await api.createSchema(change.payload, input.environment);
-        const data = response.data as { objectTypeId?: string; fullyQualifiedName?: string };
-        nextDef = {
-          ...def,
-          objectTypeId: { ...def.objectTypeId, [input.environment]: data.objectTypeId },
-          fullyQualifiedName: {
-            ...def.fullyQualifiedName,
-            [input.environment]: data.fullyQualifiedName,
-          },
+      if (change.operation === 'archive') {
+        if (current.objectTypeId) await api.deleteSchema(current.objectTypeId, env);
+        nextEnv = { status: 'absent' };
+      } else if (current.objectTypeId) {
+        // Existe en el entorno destino -> actualizar.
+        await api.updateSchema(current.objectTypeId, updateSchemaBody(def), env);
+        nextEnv = {
           status: 'created',
+          objectTypeId: current.objectTypeId,
+          fullyQualifiedName: current.fullyQualifiedName,
         };
       } else {
-        const objectType = def.objectTypeId?.[input.environment];
-        if (!objectType) {
-          return {
-            success: false,
-            error: `El objeto no existe aún en ${input.environment}; crea primero el objeto en ese entorno.`,
-          };
-        }
-        if (change.operation === 'update_schema') {
-          await api.updateSchema(objectType, change.payload, input.environment);
-        } else {
-          await api.deleteSchema(objectType, input.environment);
-          nextDef = { ...def, status: 'archived' };
-        }
+        // No existe en el entorno destino -> crear (aquí estaba el bug: antes intentaba update).
+        const response = await api.createSchema(createSchemaBody(def), env);
+        const data = response.data as { objectTypeId?: string; fullyQualifiedName?: string };
+        nextEnv = {
+          status: 'created',
+          objectTypeId: data.objectTypeId,
+          fullyQualifiedName: data.fullyQualifiedName,
+        };
       }
     } catch (error) {
-      return { success: false, error: hubspotErrorMessage(error) };
+      // Defensa (patrón SPEC-0006 §38): el create chocó con «ya existe» -> reconciliar y actualizar.
+      if (change.operation !== 'archive' && isAlreadyExists(error)) {
+        try {
+          const remote = (await api.listSchemas(env)).find((r) => r.name === def.name);
+          if (!remote) return { success: false, error: hubspotErrorMessage(error) };
+          await api.updateSchema(remote.objectTypeId, updateSchemaBody(def), env);
+          nextEnv = {
+            status: 'created',
+            objectTypeId: remote.objectTypeId,
+            fullyQualifiedName: remote.fullyQualifiedName,
+          };
+        } catch (retryError) {
+          return { success: false, error: hubspotErrorMessage(retryError) };
+        }
+      } else {
+        return { success: false, error: hubspotErrorMessage(error) };
+      }
     }
 
-    const updatedChange = markApplied(change, input.environment);
     // SPEC-0007 §25: relectura del store tras los await de red (patrón SPEC-0006 §47).
     const fresh = deps.store.get(input.projectId);
     const definitions = fresh.definitions.map((d) =>
-      d.id === def.id
-        ? {
-            ...nextDef,
-            pendingChanges: nextDef.pendingChanges?.map((c) =>
-              c.id === input.changeId ? updatedChange : c,
-            ),
-          }
-        : d,
+      d.id === def.id ? { ...d, environments: { ...d.environments, [env]: nextEnv } } : d,
     );
     deps.store.set(input.projectId, { definitions });
     markChanged(input.projectId);
@@ -202,17 +231,29 @@ export function createCustomObjectService(deps: CustomObjectServiceDeps) {
 
   function discardChange(input: ObjectDiscardChangeInput): ObjectChangeResult {
     const state = deps.store.get(input.projectId);
-    const definitions = state.definitions.map((d) => ({
-      ...d,
-      pendingChanges: d.pendingChanges?.filter((c: SchemaChange) => c.id !== input.changeId),
-    }));
+    const definitions = state.definitions.map((d) => {
+      if (
+        !CUSTOM_OBJECT_ENVIRONMENTS.some(
+          (e) => d.environments[e].pendingChange?.id === input.changeId,
+        )
+      ) {
+        return d;
+      }
+      const environments = { ...d.environments };
+      for (const env of CUSTOM_OBJECT_ENVIRONMENTS) {
+        if (environments[env].pendingChange?.id === input.changeId) {
+          environments[env] = { ...environments[env], pendingChange: undefined };
+        }
+      }
+      return { ...d, environments };
+    });
     deps.store.set(input.projectId, { definitions });
     markChanged(input.projectId);
     return { success: true };
   }
 
   function applyDriveState(input: { projectId: string }, state: CustomObjectsDriveState): void {
-    deps.store.set(input.projectId, { definitions: state.objects });
+    deps.store.set(input.projectId, { definitions: migrateDefinitions(state.objects) });
     touchWritten(input.projectId);
   }
 

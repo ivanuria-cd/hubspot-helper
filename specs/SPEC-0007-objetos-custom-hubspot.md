@@ -515,7 +515,11 @@ Del informe de revisión de código 2026-07-02, hallazgo 8.6 (menor). La lista d
 `definition.properties`) usado como `key`; en `handleSubmit` el `uiId` se elimina del payload por destructuring.
 Requiere rebuild de la app; typecheck/test en la máquina del usuario.
 
-## 22. Reconciliar al cambiar de entorno (PENDIENTE, prioridad BAJA)
+## 22. Reconciliar al cambiar de entorno (RESUELTA por §34 — pendiente de validación, 2026-07-23)
+
+> 2026-07-23: absorbida por el rediseño §34 (estado por entorno): `syncHubspot` reconcilia ambos entornos y
+> `applyChange` opera sobre el `pendingChange` del entorno destino, de modo que el cambio de selector ya no depende del
+> entorno activo. Texto original conservado abajo como contexto.
 
 Análogo a **SPEC-0006 §37.8**: al cambiar el selector SANDBOX/Producción, `CustomObjectsScreen` debería
 **reconciliar** (`sync`) contra el nuevo entorno activo, no solo recargar el estado local. Hoy el callback de
@@ -667,6 +671,9 @@ del usuario.
 
 ## 30. Preservación de identidad de los cambios de schema (adopta SPEC-0006 §54.1) (IMPLEMENTADO, 2026-07-14)
 
+> 2026-07-23: el apartado «Fuera de alcance (límite del modelo)» de abajo queda **superado** por el rediseño §34
+> (estado por entorno); `preserveIdentity` pasa a aplicarse por entorno.
+
 Del informe de revisión de código 2026-07-14, bloque 3 (inconsistencia). `reconcileDefinitions`
 (`custom-objects/reconcile.ts`) reconstruye los `pendingChanges` en cada sync: `buildCreateChange`/`diffSchema`
 (`changes.ts`) generan `id` nuevo (`newId()`) y `appliedToSandbox`/`appliedToProduction` en `false` cada vez, sin
@@ -762,3 +769,192 @@ docstrings; también el docstring `Ref API` de `custom-objects/service.ts`). Imp
 `schemas.ts` y el path de `objects.ts` a `/crm-object-schemas/2026-03/schemas`; specs y docstrings actualizados);
 typecheck del main, ESLint y 7 specs (schemas 4 + objects 3) en verde en sandbox. Requiere rebuild de la app/MCP;
 suite en la máquina del usuario y validación funcional contra sandbox (create/update de schema).
+
+## 34. Rediseño: estado y cambios pendientes POR ENTORNO (resuelve §22 y §30) (PROPUESTO — pendiente de validación, 2026-07-23)
+
+> Esta sección **sustituye** una redacción previa (corrección mínima del síntoma en `applyChange`, patrón SPEC-0006
+> §38). A decisión del usuario (2026-07-23) se aborda la **raíz**: el modelo pasa a representar el estado **por
+> entorno** (sandbox/producción), no global. Es la opción de mayor alcance; cierra §22 y §30.
+
+**34.1 Síntoma (reportado 2026-07-23).** Se crea un objeto custom, se aplica el `create` en **sandbox** (OK) y, desde
+el mismo contexto (entorno activo = sandbox), se pulsa «Aplicar en Producción»: falla con «El objeto no existe aún en
+production; crea primero el objeto en ese entorno», pese a que la intención es crearlo en producción.
+
+**34.2 Causa raíz.** El modelo guarda **un único** `status` y **un único** `pendingChanges[]` por definición; solo
+`objectTypeId`/`fullyQualifiedName` son por entorno. `reconcileDefinitions` (`reconcile.ts:16-66`) colapsa el resultado
+al **entorno activo** que le pasa `syncHubspot` (`service.ts:120`, `deps.activeEnvironment(...)`): reconciliar sandbox
+pisa el estado que reflejaba producción. Con sandbox activo y el objeto ya creado allí, se degrada el `create` a
+`update_schema`; luego `applyChange` (`service.ts:166-173`) exige `objectTypeId['production']`, que no existe, y falla.
+La operación se decide contra el entorno donde el objeto **sí** existe y se ejecuta contra el que **no**.
+
+**34.3 Decisión de diseño.** Se persiste **estado por entorno** (no la derivación efímera de propiedades SPEC-0006
+§37, que mantiene un `hubspotStatus` único + `productionView` efímero). Motivo: la UI de objetos custom debe mostrar
+**simultáneamente** el estado de ambos entornos (p. ej. «creado en sandbox / ausente en producción») y ofrecer la
+acción correcta por entorno; eso exige tener el estado de los dos entornos a la vez, no solo del activo.
+
+**34.4 Modelo (`shared/types/custom-objects.ts`).**
+
+```ts
+export type EnvObjectStatus = 'absent' | 'created' | 'divergent';
+
+export interface EnvSchemaState {
+  status: EnvObjectStatus;
+  objectTypeId?: string; // el que asigna HubSpot en ESE entorno
+  fullyQualifiedName?: string;
+  pendingChange?: SchemaChange; // operación que toca aplicar en ESE entorno; ausente si ninguna
+}
+
+export interface CustomObjectDefinition {
+  // ... identidad y definición (name, labels, properties, …) sin cambios ...
+  environments: Record<HubSpotEnvironment, EnvSchemaState>; // NUEVO (sandbox | production)
+  archiveRequested?: boolean; // intención global de archivar; se materializa como pendingChange `archive` por entorno donde exista
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+- **Se retiran** del tipo `objectTypeId?: EnvScopedId`, `fullyQualifiedName?: EnvScopedId`, `status:
+CustomObjectStatus` y `pendingChanges?: SchemaChange[]` (sus datos viven ahora en `environments[env]`).
+- `SchemaChange` no cambia (mantiene `id`/`operation`/`payload`/`appliedToSandbox`/`appliedToProduction`/`createdAt`);
+  pasa de una lista global a `EnvSchemaState.pendingChange`.
+- Se añade un helper derivado `deriveStatus(def): CustomObjectStatus` (para el badge de la lista y el resumen):
+  `archived` si `archiveRequested`; `draft` si ambos entornos `absent`; `divergent` si alguno diverge; `created` si
+  alguno creado y ninguno diverge. `CustomObjectStatus` se conserva **solo** como tipo derivado de presentación.
+
+**34.5 Reconciliación (`reconcile.ts`, `service.ts`).**
+
+- `reconcileDefinitions` pasa a actualizar **un entorno**: recibe los remotos de `env` y reescribe **solo**
+  `environments[env]` (status + objectTypeId + fullyQualifiedName + `pendingChange`), preservando el otro entorno.
+- `service.syncHubspot` reconcilia contra **ambos** entornos: `listSchemas('sandbox')` y `listSchemas('production')`
+  en paralelo (`Promise.allSettled`); si un entorno no es accesible (p. ej. sin sandbox configurado) se salta y
+  conserva su estado previo. Mantiene la relectura `fresh` + map por id (§25) y `preserveIdentity` **por entorno**
+  (§30). Se factoriza un `reconcileAgainst(env)` reutilizable (patrón SPEC-0006 §37).
+- `CustomObjectsSyncResult` se recalcula sobre el estado derivado (o se amplía a contadores por entorno; a concretar en
+  implementación, sin romper el shape si es evitable).
+
+**34.6 `applyChange`.**
+
+- Localiza el `pendingChange` en `environments[input.environment]` (ya está **bien clasificado**, porque se reconció
+  contra ese entorno) y ejecuta según su `operation`: `create`→`createSchema`; `update_schema`→`updateSchema(
+environments[env].objectTypeId, …)`; `archive`→`deleteSchema`. Desaparece el bug: nunca intenta `update` donde el
+  objeto no existe.
+- **Defensa** (patrón SPEC-0006 §38, ante carreras): si `create` devuelve «already exists» (409/OBJECT_ALREADY_EXISTS)
+  → reconcilia contra el destino y aplica `update`; si `update_schema` no encuentra el objeto → cae a `create`.
+- Tras aplicar: `markApplied` + recomputar `environments[env]` (status → `created`/…, `objectTypeId` de la respuesta) y
+  limpiar su `pendingChange`. Relectura `fresh` + map por id (§25).
+
+**34.7 Migración de datos persistidos.** El shape viejo (`status`/`objectTypeId`/`pendingChanges` globales) convive con
+datos ya guardados; migración por derivación `v1→v2` (misma lógica en los tres sitios): por entorno,
+`objectTypeId[env]` presente ⇒ `status` `created`/`divergent` (según el `status` viejo) con su id; ausente ⇒ `absent`;
+`pendingChange[env]` = el `pendingChanges` viejo no aplicado a ese entorno.
+
+- **electron-store** (`store.ts`, sin versión hoy): migración **lazy** en `store.get` (deriva `environments` si falta;
+  se persiste al primer `set`).
+- **Drive companion** (`drive-state.ts`): `CUSTOM_OBJECTS_STATE_SCHEMA_VERSION` `1→2`; `parseCustomObjectsState` gana el
+  camino de migración ascendente v1→v2 (hoy solo rechaza versiones mayores).
+- **`.rvproj`** (SPEC-0013): el contribuyente `custom-objects` sube `currentSchemaVersion` a `2`; `apply`/
+  `applyDriveState` usan el `fromVersion` (hoy ignorado) para migrar v1→v2. Los `.rvproj` v1 se importan migrando; los
+  v2 en apps antiguas caen en `skipped-newer` (comportamiento ya existente, SPEC-0013 §import).
+
+**34.8 UI (adopción, coordinada con §35).**
+
+- `ObjectPanel`: estado **por entorno** (dos badges: «sandbox: creado» / «producción: no existe») y, en cambios
+  pendientes, la operación de cada entorno con su botón (crear/actualizar/archivar), habilitado solo si ese entorno
+  tiene `pendingChange` sin aplicar. Compatible con la cabecera canónica §35 (los IconButton de acción no cambian).
+- `ObjectStatusBadge`: admite `absent`/`created`/`divergent` (además del derivado global para la lista); o se añade
+  `EnvStatusBadges` que pinta los dos entornos.
+- `CustomObjectsScreen`: `pendingCount` (`:64-67`) suma los `pendingChange` de ambos entornos; el badge de la lista
+  (`:200`) usa `deriveStatus`.
+- i18n `customObjects.status.absent` + `customObjects.panel.envState.*` en los **7** locales.
+
+**34.9 MCP y Sheets.**
+
+- `custom_objects_list`/`custom_objects_get` devuelven `environments`; `custom_objects_pending_changes` lista por
+  entorno; la guía `CUSTOM_OBJECTS_GUIDANCE` (§26) se actualiza al modelo por entorno. `custom_objects_apply_change` no
+  cambia de contrato (ya exige `environment`).
+- `sheets-model.ts` («01_Objetos»): separa «Estado sandbox» / «Estado producción» (ya tiene las columnas de
+  objectTypeId por entorno). Estilo/portada intactos (SPEC-0012).
+
+**34.10 Tests.** Cambio de modelo → se **reescriben con validación humana** (excepción explícita a SPEC-0000 §8, por
+rediseño): `reconcile.spec` (reconciliar sandbox no pisa producción; estado por entorno), `service.spec` (sync
+reconcilia ambos; `applyChange` usa el `pendingChange` del entorno destino; create-ya-existe→update; migración lazy),
+`changes.spec` (`preserveIdentity` por entorno), `drive-state.spec` (round-trip v2 + migración v1→v2), `sheets-model.spec`
+(columnas por entorno), `mcp-tools.spec` (shape por entorno). Añadir round-trip `.rvproj` de custom-objects (hoy
+inexistente).
+
+**34.11 Alcance y riesgo.** Transversal a la feature: `shared/types/custom-objects.ts`, `reconcile.ts`, `changes.ts`,
+`service.ts`, `store.ts`, `drive-state.ts`, `sheets-model.ts`, `mcp-tools.ts`, `ipc.ts` (shape de retorno), UI
+(`ObjectPanel`, `ObjectStatusBadge`, `CustomObjectsScreen`), i18n ×7, más **migración** de datos persistidos
+(electron-store, Drive companion, `.rvproj`). **Propiedades (SPEC-0006) no se toca** (conserva su modelo §37). §22 y
+§30 quedan **RESUELTAS** por esta sección. Requiere rebuild de la app/MCP; typecheck/suite en la máquina del usuario +
+validación funcional contra sandbox y producción (crear en sandbox, luego aplicar en producción; y viceversa).
+
+## 35. Adopción de la cabecera canónica del panel lateral (SPEC-0002 §39) (PROPUESTO — pendiente de validación, 2026-07-23)
+
+`ObjectPanel` (`custom-objects/components/ObjectPanel.tsx`) alinea su cabecera con la norma de **[SPEC-0002
+§39](SPEC-0002-app-shell.md)** (referencia: `EntryPanel`):
+
+- Mueve **Editar** (`EditIcon`), **Archivar** (`ArchiveIcon`, `color="error"`) y **Eliminar borrador** (`DeleteIcon`)
+  de la fila al pie a `IconButton` solo-icono en la cabecera, tras el `ObjectStatusBadge`, y añade el `IconButton`
+  **Cerrar** (`CloseIcon`) como último elemento.
+- Elimina la fila de acciones al pie (`Divider` + `Stack` de `Button` con texto, `:133-154`), incluido el botón
+  «Cerrar» con texto (`:151-153`).
+- Los diálogos de confirmación (`handleArchive`/`handleDelete` con `useConfirm`, tono `danger`) se conservan intactos.
+- Las acciones de aplicar cambio en sandbox/producción del cuerpo (`:110-127`) se mantienen como `Button` con texto
+  (acción contextual de sección, §39.2).
+
+`aria-label` de cada IconButton con las claves ya existentes `customObjects.panel.edit`/`archive`/`deleteDraft`/`close`
+(hoy etiquetas de `Button`; se reutilizan como `aria-label`). Sin i18n nueva.
+
+**Alcance.** Solo `ObjectPanel.tsx`. `ObjectPanel.spec.tsx` (si existe) verifica el `aria-label` de cerrar en la
+cabecera y la ausencia del botón «Cerrar» con texto al pie. Requiere rebuild de la app; typecheck/suite en la máquina
+del usuario.
+
+## 36. Fix de la divergencia perpetua en `diffSchema` (comparación tolerante de listas) (PROPUESTO — pendiente de validación, 2026-07-23)
+
+**36.1 Síntoma (reportado 2026-07-23).** Objetos ya creados en HubSpot se marcan «diverge» en cada sincronización y,
+tras aplicar el `update_schema`, vuelven a divergir (divergencia perpetua). Se observa en objetos con una propiedad
+(«ballenas», «barajas») y no en otros («ratones»).
+
+**36.2 Diagnóstico.** Verificado en la doc oficial (API reference **2026-03**, `GET /crm-object-schemas/2026-03/schemas`,
+cuenta Cloud District vía conector Chrome): el **listado** devuelve `requiredProperties`, `searchableProperties`,
+`secondaryDisplayProperties` y `primaryDisplayProperty` (no faltan). La causa no es ausencia de campos, sino que
+**HubSpot expande esas listas automáticamente**: al crear el schema añade la propiedad principal (y/o propiedades de
+sistema) a `searchableProperties`/`requiredProperties`, de modo que el remoto contiene más entradas que la definición
+local. `diffSchema` (`changes.ts`) las compara por **igualdad exacta** (`arraysEqual`), así que siempre difieren; y
+`updateSchemaBody` reenvía las listas del local sin que el portal deje de expandirlas → divergencia perpetua. Es
+análogo al fix §36 de propiedades (normalización que evita el `update` infinito).
+
+**36.3 Corrección.** En `diffSchema`, la comparación de las tres listas (`requiredProperties`, `searchableProperties`,
+`secondaryDisplayProperties`) pasa de igualdad a **contención**: solo se marca `divergent` si el local pide una entrada
+que el remoto **no** tiene (el usuario quiere añadir o cambiar algo real); las entradas extra que añade HubSpot se
+ignoran. `labels` y `primaryDisplayProperty` siguen comparándose por igualdad (el usuario los controla). Helper
+`subsetOf(local, remote)`.
+
+**36.4 Casos límite.** Retirar del local una entrada que el portal mantiene deja de detectarse como divergencia
+(trade-off aceptado: el falso positivo perpetuo es el problema real; quitar una searchable/required es infrecuente).
+Si en el futuro `primaryDisplayProperty` divergiera por prefijo del portal, se trataría aparte (no es el caso
+reportado).
+
+**36.5 Tests.** `changes.spec`/`reconcile.spec`: un remoto con `searchableProperties` expandido (superset del local) →
+`diffSchema` no genera cambio; un local con una `requiredProperty` ausente en el remoto → sí genera `update_schema`.
+
+**36.6 Alcance.** `custom-objects/changes.ts` (`diffSchema` + helper `subsetOf`) y sus specs. Sin cambios de contrato,
+IPC, MCP ni UI. Independiente del §34 (que no tocó `diffSchema`). Requiere rebuild de la app/MCP; typecheck/suite en la
+máquina del usuario.
+
+## 37. Ajustes tras ejecutar la suite completa (PROPUESTO — pendiente de validación, 2026-07-23)
+
+De ejecutar `npm run test:unit` completa tras el rediseño §34 aparecieron 10 fallos por dependencias del modelo viejo,
+corregidos sin cambiar el comportamiento:
+
+- `deriveStatus`/`pendingChangesOf` (`shared/types/custom-objects.ts`) toleran `environments` ausente (optional
+  chaining), para mocks legacy y datos aún no migrados en runtime.
+- Fixtures de objetos custom actualizados al modelo por entorno en `useCrmOverview.spec` y `useDashboardStatus.spec`
+  (conteo de pendientes por entorno). `CrmOverviewScreen.spec` no necesitó cambio (basta la tolerancia anterior).
+- `WelcomeScreen` (SPEC-0002 §40) carga la versión de forma defensiva (`window.api?.getVersion?.()`), sin romper los
+  specs que no montan el puente `api`.
+
+Verificado en sandbox: typecheck node+web y los specs de hooks (`useCrmOverview`, `useDashboardStatus`) en verde; los
+specs `.tsx` (`WelcomeScreen`, `WelcomeImportExport`, `CrmOverviewScreen`) se validan en la máquina del usuario (el
+sandbox no los ejecuta por el arranque jsdom+MUI).

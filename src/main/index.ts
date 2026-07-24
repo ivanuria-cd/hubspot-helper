@@ -88,6 +88,7 @@ function registerIpcHandlers(): ReturnType<typeof createElectronMcpService> {
     collect: (projectId) => ({
       forms: forms.listForms({ projectId }),
       links: forms.listLinks({ projectId }),
+      mappings: forms.listMappings(projectId),
     }),
     apply: (projectId, data) => forms.applyDriveState({ projectId }, data as FormsDriveState),
   });

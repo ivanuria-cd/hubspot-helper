@@ -19,7 +19,11 @@ export interface UseGoogleDriveConnector {
   connect: () => Promise<void>;
   listFolders: (parentId: string) => Promise<DriveFolder[]>;
   searchFolders: (query: string) => Promise<DriveFolder[]>;
-  setFolder: (folder: { folderId: string; folderName: string; folderPath: string }) => Promise<void>;
+  setFolder: (folder: {
+    folderId: string;
+    folderName: string;
+    folderPath: string;
+  }) => Promise<void>;
   saveCredentials: (input: GoogleCredentialsInput) => Promise<GoogleDriveOperationResult>;
   clearCredentials: () => Promise<void>;
   sync: () => Promise<void>;

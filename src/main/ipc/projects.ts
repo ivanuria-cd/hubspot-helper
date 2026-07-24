@@ -36,7 +36,9 @@ export function registerProjectsIpc(deps: ProjectsIpcDeps): void {
   ipcMain.handle(IpcChannels.projectsCreate, (_event, input: NewProjectInput) =>
     projects.create(input),
   );
-  ipcMain.handle(IpcChannels.projectsUpdate, (_event, project: Project) => projects.update(project));
+  ipcMain.handle(IpcChannels.projectsUpdate, (_event, project: Project) =>
+    projects.update(project),
+  );
   ipcMain.handle(IpcChannels.projectsDelete, (_event, id: string) => projects.remove(id));
   ipcMain.handle(IpcChannels.projectsSetActive, (_event, id: string) => {
     deps.onActiveProjectChanged(id);
@@ -63,7 +65,10 @@ export function registerProjectsIpc(deps: ProjectsIpcDeps): void {
       await writeFile(input.filePath, packZip(entries));
       return { success: true, filePath: input.filePath };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Error al exportar' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Error al exportar',
+      };
     }
   });
   ipcMain.handle(IpcChannels.projectsImportDialog, async () => {

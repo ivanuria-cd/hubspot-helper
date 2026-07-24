@@ -34,7 +34,10 @@ export function validateToolInput(schema: JsonSchema, input: unknown): InputVali
 
   const value = input ?? {};
   if (typeOf(value) !== 'object') {
-    return { ok: false, issues: [{ field: '', message: `se esperaba un objeto, llegó ${typeOf(value)}` }] };
+    return {
+      ok: false,
+      issues: [{ field: '', message: `se esperaba un objeto, llegó ${typeOf(value)}` }],
+    };
   }
   const obj = value as Record<string, unknown>;
 

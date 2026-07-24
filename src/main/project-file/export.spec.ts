@@ -55,7 +55,10 @@ describe('buildArchiveEntries', () => {
 
   it('reincluye secciones preservadas (portableSections) en el reexport', () => {
     const registry = createSectionRegistry();
-    const proj = { ...project(), portableSections: [{ feature: 'future-x', schema_version: 9, data: { a: 1 } }] };
+    const proj = {
+      ...project(),
+      portableSections: [{ feature: 'future-x', schema_version: 9, data: { a: 1 } }],
+    };
     const entries = buildArchiveEntries(proj, registry, '1.0.0', '2026-06-23T00:00:00.000Z');
     expect(entries.has('sections/future-x.json')).toBe(true);
   });

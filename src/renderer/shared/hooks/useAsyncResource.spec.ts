@@ -7,7 +7,9 @@ const INITIAL: string[] = [];
 
 describe('useAsyncResource', () => {
   it('expone loading true→false y publica los datos', async () => {
-    const { result } = renderHook(() => useAsyncResource(() => Promise.resolve(['a', 'b']), ['k1'], INITIAL));
+    const { result } = renderHook(() =>
+      useAsyncResource(() => Promise.resolve(['a', 'b']), ['k1'], INITIAL),
+    );
     expect(result.current.loading).toBe(true);
     expect(result.current.data).toBe(INITIAL);
     await waitFor(() => expect(result.current.loading).toBe(false));

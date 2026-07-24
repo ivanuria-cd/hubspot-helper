@@ -15,7 +15,14 @@ const forms: HubSpotForm[] = [
     fieldGroups: [
       {
         fields: [
-          { objectTypeId: '0-1', name: 'email', label: 'Email', fieldType: 'email', required: true, hidden: false },
+          {
+            objectTypeId: '0-1',
+            name: 'email',
+            label: 'Email',
+            fieldType: 'email',
+            required: true,
+            hidden: false,
+          },
         ],
       },
     ],
@@ -27,7 +34,15 @@ const links: FormOriginLink[] = [
 ];
 
 const reports: FormCoverageReport[] = [
-  { formId: 'f1', originId: 'o1', objectType: 'contacts', expected: 2, present: 1, missing: 1, items: [] },
+  {
+    formId: 'f1',
+    originId: 'o1',
+    objectType: 'contacts',
+    expected: 2,
+    present: 1,
+    missing: 1,
+    items: [],
+  },
 ];
 
 const origins: DataOrigin[] = [
@@ -47,9 +62,23 @@ describe('sheets-model (formularios)', () => {
 
     const formularios = tabs[1]!;
     expect(formularios.rows[0]).toEqual([
-      'ID', 'Nombre', 'Tipo', 'Archivado', 'Objetos', 'Nº campos', 'Actualizado',
+      'ID',
+      'Nombre',
+      'Tipo',
+      'Archivado',
+      'Objetos',
+      'Nº campos',
+      'Actualizado',
     ]);
-    expect(formularios.rows[1]).toEqual(['f1', 'Newsletter', 'hubspot', false, 'contacts', 1, '2026-06-16']);
+    expect(formularios.rows[1]).toEqual([
+      'f1',
+      'Newsletter',
+      'hubspot',
+      false,
+      'contacts',
+      1,
+      '2026-06-16',
+    ]);
 
     const asociaciones = tabs[2]!;
     expect(asociaciones.rows[1]).toEqual(['l1', 'Newsletter', 'contacts', 'Salesforce']);

@@ -7,7 +7,16 @@ function setApi(overrides: Record<string, unknown> = {}): void {
   (window as unknown as { api: Record<string, unknown> }).api = {
     hubspotGetStatus: vi.fn().mockResolvedValue({ environments: { production: {} } }),
     entriesList: vi.fn().mockResolvedValue([{ pendingChanges: [{}, {}] }, {}]),
-    objectsListSchemas: vi.fn().mockResolvedValue([{ pendingChanges: [{}] }, {}, {}]),
+    objectsListSchemas: vi.fn().mockResolvedValue([
+      {
+        environments: {
+          sandbox: { status: 'absent', pendingChange: { id: 'c1' } },
+          production: { status: 'absent' },
+        },
+      },
+      {},
+      {},
+    ]),
     formsList: vi.fn().mockResolvedValue([{}, {}, {}, {}]),
     formsPendingChanges: vi.fn().mockResolvedValue([{}]),
     ...overrides,

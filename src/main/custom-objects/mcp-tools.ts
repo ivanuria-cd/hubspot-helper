@@ -5,6 +5,7 @@
 import type { McpRegistry } from '../mcp/registry';
 import { guidanceRegistry } from '../mcp/guidance';
 import type { CustomObjectService } from './service';
+import { CUSTOM_OBJECT_ENVIRONMENTS } from '@shared/types/custom-objects';
 import type { ObjectUpsertDraftInput } from '@shared/types/custom-objects';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
 
@@ -13,13 +14,15 @@ const WRITE_SCOPES = ['crm.schemas.custom.write'];
 
 const CUSTOM_OBJECTS_GUIDANCE = `Los objetos custom se identifican por su "name" DENTRO de cada entorno. El "objectTypeId" es distinto en sandbox y en producción: no se reutiliza entre entornos.
 
-Flujo: custom_objects_upsert_draft (crea/edita un borrador local; no escribe en HubSpot) -> custom_objects_sync (reconcilia contra el entorno activo y genera los cambios pendientes: "create" si el objeto no existe en el portal, "update_schema" si existe pero difiere) -> custom_objects_apply_change (escribe en el entorno indicado).
+El estado y el cambio pendiente se guardan POR ENTORNO en "environments" ({ sandbox, production }). Cada entorno tiene su "status" ("absent" = no existe en ese portal, "created" = existe y coincide, "divergent" = existe pero difiere) y, si procede, su "pendingChange" (create/update_schema/archive) con su propio "id".
+
+Flujo: custom_objects_upsert_draft (crea/edita un borrador local; no escribe en HubSpot) -> custom_objects_sync (reconcilia AMBOS entornos y genera el pendingChange de cada uno) -> custom_objects_apply_change (escribe en el entorno indicado; el "changeId" es el del pendingChange de ESE entorno).
 
 custom_objects_sync NO escribe en HubSpot (solo reconcilia). Solo apply_change escribe.
 
-apply_change de "update_schema" o "archive" exige que el objeto YA exista en ese entorno; si no, falla con «el objeto no existe aún en ese entorno; crea primero el objeto en ese entorno». Consecuencia: el "create" se aplica en cada entorno por separado (aplicarlo en sandbox no lo crea en producción).
+apply_change decide la operación segun el estado del entorno DESTINO: si el objeto no existe alli, lo CREA; si existe, lo ACTUALIZA. Aplicar en un entorno no afecta al otro (el "create" se aplica en cada entorno por separado).
 
-Estados: draft (no existe en el portal), created (existe y coincide), divergent (existe pero difiere -> update_schema). custom_objects_delete_draft elimina el borrador local; no afecta a HubSpot.`;
+custom_objects_pending_changes devuelve cada cambio con su "environment". custom_objects_delete_draft elimina el borrador local; no afecta a HubSpot.`;
 
 export function registerCustomObjectTools(
   registry: McpRegistry,
@@ -72,10 +75,10 @@ export function registerCustomObjectTools(
     requiredScopes: READ_SCOPES,
     handler: (_input, ctx) => {
       const changes = service.listDefinitions({ projectId: ctx.projectId }).flatMap((def) =>
-        (def.pendingChanges ?? []).map((change) => ({
-          object: def.name,
-          ...change,
-        })),
+        CUSTOM_OBJECT_ENVIRONMENTS.flatMap((environment) => {
+          const change = def.environments[environment].pendingChange;
+          return change ? [{ object: def.name, environment, ...change }] : [];
+        }),
       );
       return Promise.resolve(changes);
     },
@@ -145,7 +148,7 @@ export function registerCustomObjectTools(
     name: 'custom_objects_sync',
     requiresGuidance: true,
     description:
-      'Reconcilia los borradores y objetos contra HubSpot (entorno activo); genera los cambios pendientes (create / update_schema). No escribe en HubSpot.',
+      'Reconcilia los borradores y objetos contra HubSpot en AMBOS entornos; genera el pendingChange por entorno (create / update_schema). No escribe en HubSpot.',
     inputSchema: { type: 'object', properties: {} },
     featureKey: feature,
     requiredScopes: READ_SCOPES,

@@ -49,8 +49,16 @@ export interface DriveApi {
     fields: string;
     supportsAllDrives?: boolean;
   }): Promise<RawDriveFile>;
-  filesGet(args: { fileId: string; fields: string; supportsAllDrives?: boolean }): Promise<RawDriveFile>;
-  filesExport(args: { fileId: string; mimeType: string; supportsAllDrives?: boolean }): Promise<string>;
+  filesGet(args: {
+    fileId: string;
+    fields: string;
+    supportsAllDrives?: boolean;
+  }): Promise<RawDriveFile>;
+  filesExport(args: {
+    fileId: string;
+    mimeType: string;
+    supportsAllDrives?: boolean;
+  }): Promise<string>;
   filesDelete(args: { fileId: string; supportsAllDrives?: boolean }): Promise<void>;
   docsGet(args: { documentId: string }): Promise<RawDoc>;
   docsBatchUpdate(args: {
@@ -117,10 +125,7 @@ function quote(value: string): string {
 
 export function createDriveClient(api: DriveApi) {
   /** Itera `nextPageToken` hasta agotar los resultados (SPEC-0004 §25). */
-  async function listAllFiles(args: {
-    q: string;
-    fields: string;
-  }): Promise<RawDriveFile[]> {
+  async function listAllFiles(args: { q: string; fields: string }): Promise<RawDriveFile[]> {
     const files: RawDriveFile[] = [];
     let pageToken: string | undefined;
     do {
@@ -244,7 +249,9 @@ export function createDriveClient(api: DriveApi) {
       await api.docsBatchUpdate({
         documentId: file.id,
         requests: [
-          { insertText: { location: { index: 1 }, text: buildFullBody(input.cover, input.content) } },
+          {
+            insertText: { location: { index: 1 }, text: buildFullBody(input.cover, input.content) },
+          },
           ...buildDocStyleRequests(input.cover),
         ],
       });

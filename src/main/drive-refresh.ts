@@ -26,7 +26,12 @@ export async function refreshDrive(
     items.push(
       result.success
         ? { featureKey: feature.featureKey, name: feature.name, status: 'updated' }
-        : { featureKey: feature.featureKey, name: feature.name, status: 'error', error: result.error },
+        : {
+            featureKey: feature.featureKey,
+            name: feature.name,
+            status: 'error',
+            error: result.error,
+          },
     );
   }
   return { connected: true, upToDate: items.length === 0, items };

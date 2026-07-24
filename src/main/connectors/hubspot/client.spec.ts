@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { createHubSpotClient, redactToken, retryDelayMs } from './client';
 
-function adapterReturning(handler: (config: InternalAxiosRequestConfig) => { status: number; data?: unknown }): {
+function adapterReturning(
+  handler: (config: InternalAxiosRequestConfig) => { status: number; data?: unknown },
+): {
   adapter: AxiosAdapter;
   configs: InternalAxiosRequestConfig[];
 } {
@@ -13,7 +15,9 @@ function adapterReturning(handler: (config: InternalAxiosRequestConfig) => { sta
     const response = { data: data ?? {}, status, statusText: '', headers: {}, config };
     // Replica el `settle` de axios: los adaptadores reales rechazan en estados no-2xx.
     if (status >= 200 && status < 300) return Promise.resolve(response);
-    return Promise.reject(new AxiosError('Request failed', String(status), config, undefined, response));
+    return Promise.reject(
+      new AxiosError('Request failed', String(status), config, undefined, response),
+    );
   };
   return { adapter, configs };
 }
@@ -49,7 +53,12 @@ describe('cliente HTTP de HubSpot', () => {
       calls += 1;
       return { status: 503 };
     });
-    const client = createHubSpotClient({ token: 't', adapter, maxRetries: 2, delayFn: () => Promise.resolve() });
+    const client = createHubSpotClient({
+      token: 't',
+      adapter,
+      maxRetries: 2,
+      delayFn: () => Promise.resolve(),
+    });
 
     await expect(client.get('/x')).rejects.toBeTruthy();
     expect(calls).toBe(3);

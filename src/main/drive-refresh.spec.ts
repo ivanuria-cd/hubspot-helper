@@ -21,7 +21,9 @@ describe('refreshDrive', () => {
 
   it('todo al día: upToDate sin escrituras', async () => {
     const write = vi.fn().mockResolvedValue({ success: true });
-    const res = await refreshDrive(true, [feature({ featureKey: 'a', isStale: () => false, write })]);
+    const res = await refreshDrive(true, [
+      feature({ featureKey: 'a', isStale: () => false, write }),
+    ]);
     expect(res.upToDate).toBe(true);
     expect(res.items).toHaveLength(0);
     expect(write).not.toHaveBeenCalled();
@@ -29,7 +31,9 @@ describe('refreshDrive', () => {
 
   it('omite las que no tienen datos', async () => {
     const write = vi.fn().mockResolvedValue({ success: true });
-    const res = await refreshDrive(true, [feature({ featureKey: 'a', hasData: () => false, write })]);
+    const res = await refreshDrive(true, [
+      feature({ featureKey: 'a', hasData: () => false, write }),
+    ]);
     expect(res.upToDate).toBe(true);
     expect(write).not.toHaveBeenCalled();
   });
@@ -47,7 +51,11 @@ describe('refreshDrive', () => {
 
   it('marca error sin abortar las demás', async () => {
     const res = await refreshDrive(true, [
-      feature({ featureKey: 'a', name: 'A', write: vi.fn().mockResolvedValue({ success: false, error: 'boom' }) }),
+      feature({
+        featureKey: 'a',
+        name: 'A',
+        write: vi.fn().mockResolvedValue({ success: false, error: 'boom' }),
+      }),
       feature({ featureKey: 'b', name: 'B' }),
     ]);
     expect(res.items[0]).toEqual({ featureKey: 'a', name: 'A', status: 'error', error: 'boom' });

@@ -9,7 +9,10 @@ import { useFieldHelp, useSnackbar } from '@shared/components/feedback';
 interface Props {
   credentials: GoogleCredentialsStatus | null;
   working: boolean;
-  onSave: (input: { clientId?: string; clientSecret?: string }) => Promise<{ success: boolean; error?: string }>;
+  onSave: (input: {
+    clientId?: string;
+    clientSecret?: string;
+  }) => Promise<{ success: boolean; error?: string }>;
   onClear: () => Promise<void>;
 }
 
@@ -26,7 +29,12 @@ function SourceChip({ source }: { source: GoogleCredentialSource }): JSX.Element
   );
 }
 
-export function GoogleCredentialsCard({ credentials, working, onSave, onClear }: Props): JSX.Element {
+export function GoogleCredentialsCard({
+  credentials,
+  working,
+  onSave,
+  onClear,
+}: Props): JSX.Element {
   const { t } = useTranslation('common');
   const { notify } = useSnackbar();
   const [clientId, setClientId] = useState('');

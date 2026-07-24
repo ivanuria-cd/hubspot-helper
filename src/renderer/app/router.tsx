@@ -24,13 +24,37 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardScreen />, errorElement: <RouteErrorBoundary /> },
       { path: 'crm', element: <CrmOverviewScreen />, errorElement: <RouteErrorBoundary /> },
-      { path: 'crm/properties', element: <PropertyManagementScreen />, errorElement: <RouteErrorBoundary /> },
-      { path: 'crm/objects', element: <CustomObjectsScreen />, errorElement: <RouteErrorBoundary /> },
-      { path: 'crm/forms', element: <FormsManagementScreen />, errorElement: <RouteErrorBoundary /> },
+      {
+        path: 'crm/properties',
+        element: <PropertyManagementScreen />,
+        errorElement: <RouteErrorBoundary />,
+      },
+      {
+        path: 'crm/objects',
+        element: <CustomObjectsScreen />,
+        errorElement: <RouteErrorBoundary />,
+      },
+      {
+        path: 'crm/forms',
+        element: <FormsManagementScreen />,
+        errorElement: <RouteErrorBoundary />,
+      },
       { path: 'config', element: <ConfigSection />, errorElement: <RouteErrorBoundary /> },
-      { path: 'config/connectors/hubspot', element: <HubSpotConnectorScreen />, errorElement: <RouteErrorBoundary /> },
-      { path: 'config/connectors/google-drive', element: <GoogleDriveConnectorScreen />, errorElement: <RouteErrorBoundary /> },
-      { path: 'config/api-mcp', element: <McpSettingsScreen />, errorElement: <RouteErrorBoundary /> },
+      {
+        path: 'config/connectors/hubspot',
+        element: <HubSpotConnectorScreen />,
+        errorElement: <RouteErrorBoundary />,
+      },
+      {
+        path: 'config/connectors/google-drive',
+        element: <GoogleDriveConnectorScreen />,
+        errorElement: <RouteErrorBoundary />,
+      },
+      {
+        path: 'config/api-mcp',
+        element: <McpSettingsScreen />,
+        errorElement: <RouteErrorBoundary />,
+      },
       { path: 'help', element: <HelpSection />, errorElement: <RouteErrorBoundary /> },
     ],
   },

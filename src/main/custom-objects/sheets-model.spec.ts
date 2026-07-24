@@ -22,8 +22,10 @@ const objects: CustomObjectDefinition[] = [
         hasUniqueValue: true,
       },
     ],
-    objectTypeId: { sandbox: '2-7', production: '2-9' },
-    status: 'created',
+    environments: {
+      sandbox: { status: 'created', objectTypeId: '2-7' },
+      production: { status: 'created', objectTypeId: '2-9' },
+    },
     createdAt: '2026-06-16T00:00:00.000Z',
     updatedAt: '2026-06-16T00:00:00.000Z',
   },
@@ -49,6 +51,7 @@ describe('sheets-model (objetos custom)', () => {
       'Máquinas del cliente',
       '2-7',
       '2-9',
+      'created',
       'created',
     ]);
 

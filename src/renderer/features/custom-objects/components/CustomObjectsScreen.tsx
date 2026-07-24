@@ -12,7 +12,12 @@ import { useDriveDoc } from '@shared/hooks/useDriveDoc';
 import { useHubspotEnvironmentChange } from '@shared/hooks/useHubspotEnvironmentChange';
 import { DriveDocActions } from '@shared/components/DriveDocActions';
 import { DriveDirtyGuard } from '@shared/components/DriveDirtyGuard';
-import type { CustomObjectDefinition } from '@shared/types/custom-objects';
+import {
+  CUSTOM_OBJECT_ENVIRONMENTS,
+  deriveStatus,
+  pendingChangesOf,
+  type CustomObjectDefinition,
+} from '@shared/types/custom-objects';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
 import { useCustomObjectsStore } from '../store/custom-objects-store';
 import { ObjectStatusBadge } from './ObjectStatusBadge';
@@ -62,7 +67,7 @@ export function CustomObjectsScreen(): JSX.Element | null {
   });
 
   const pendingCount = useMemo(
-    () => (definitions ?? []).reduce((sum, d) => sum + (d.pendingChanges?.length ?? 0), 0),
+    () => (definitions ?? []).reduce((sum, d) => sum + pendingChangesOf(d).length, 0),
     [definitions],
   );
 
@@ -121,13 +126,21 @@ export function CustomObjectsScreen(): JSX.Element | null {
       {view === 'changes' ? (
         <PendingChangesView
           rows={(definitions ?? []).flatMap((def) =>
-            (def.pendingChanges ?? []).map((change) => ({
-              id: change.id,
-              name: def.labels.singular,
-              summary: change.summary,
-              appliedToSandbox: change.appliedToSandbox,
-              appliedToProduction: change.appliedToProduction,
-            })),
+            CUSTOM_OBJECT_ENVIRONMENTS.flatMap((environment) => {
+              const change = def.environments[environment].pendingChange;
+              return change
+                ? [
+                    {
+                      id: change.id,
+                      name: def.labels.singular,
+                      summary: change.summary,
+                      appliedToSandbox: false,
+                      appliedToProduction: false,
+                      environment,
+                    },
+                  ]
+                : [];
+            }),
           )}
           busy={busy}
           i18nPrefix="customObjects.changes"
@@ -197,7 +210,7 @@ export function CustomObjectsScreen(): JSX.Element | null {
                       label={t('customObjects.propCount', { count: def.properties.length })}
                     />
                     <Box sx={{ flexGrow: 1 }} />
-                    <ObjectStatusBadge status={def.status} />
+                    <ObjectStatusBadge status={deriveStatus(def)} />
                   </Stack>
                 </ListItemButton>
               ))}

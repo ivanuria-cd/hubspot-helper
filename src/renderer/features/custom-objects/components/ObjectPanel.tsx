@@ -1,19 +1,16 @@
-import {
-  Box,
-  Button,
-  Chip,
-  Divider,
-  Drawer,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Box, Button, Chip, Divider, Drawer, IconButton, Stack, Typography } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EditIcon from '@mui/icons-material/Edit';
 import ArchiveIcon from '@mui/icons-material/Archive';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
-import type { CustomObjectDefinition } from '@shared/types/custom-objects';
+import {
+  CUSTOM_OBJECT_ENVIRONMENTS,
+  deriveStatus,
+  pendingChangesOf,
+  type CustomObjectDefinition,
+} from '@shared/types/custom-objects';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
 import { useConfirm } from '@shared/components/feedback';
 import { SIDE_PANEL_WIDTH } from '@shared/components/layout-constants';
@@ -61,15 +58,43 @@ export function ObjectPanel({
 
   return (
     <Drawer anchor="right" open={Boolean(definition)} onClose={onClose}>
-      <Box sx={{ width: SIDE_PANEL_WIDTH, p: 3 }} role="region" aria-label={t('customObjects.panel.title')}>
+      <Box
+        sx={{ width: SIDE_PANEL_WIDTH, p: 3 }}
+        role="region"
+        aria-label={t('customObjects.panel.title')}
+      >
         {definition ? (
           <Stack spacing={2}>
             <Stack direction="row" alignItems="center" spacing={1}>
               <Typography variant="h6" sx={{ flexGrow: 1 }}>
                 {definition.labels.singular}
               </Typography>
-              <ObjectStatusBadge status={definition.status} />
+              <ObjectStatusBadge status={deriveStatus(definition)} />
+              <IconButton
+                aria-label={t('customObjects.panel.edit')}
+                onClick={() => onEdit(definition)}
+              >
+                <EditIcon />
+              </IconButton>
+              <IconButton
+                aria-label={t('customObjects.panel.archive')}
+                color="error"
+                disabled={busy}
+                onClick={() => void handleArchive(definition)}
+              >
+                <ArchiveIcon />
+              </IconButton>
+              <IconButton
+                aria-label={t('customObjects.panel.deleteDraft')}
+                onClick={() => void handleDelete(definition.id)}
+              >
+                <DeleteIcon />
+              </IconButton>
+              <IconButton aria-label={t('customObjects.panel.close')} onClick={onClose}>
+                <CloseIcon />
+              </IconButton>
             </Stack>
+
             <Typography color="text.primary">
               {t('customObjects.panel.name')}: {definition.name}
             </Typography>
@@ -78,80 +103,64 @@ export function ObjectPanel({
             </Typography>
 
             <Box>
-              <Typography variant="subtitle2">{t('customObjects.panel.ids')}</Typography>
-              <Typography variant="body2" color="text.primary">
-                sandbox: {definition.objectTypeId?.sandbox ?? '—'} · production:{' '}
-                {definition.objectTypeId?.production ?? '—'}
-              </Typography>
+              <Typography variant="subtitle2">{t('customObjects.panel.environments')}</Typography>
+              {CUSTOM_OBJECT_ENVIRONMENTS.map((env) => {
+                const envState = definition.environments[env];
+                return (
+                  <Typography key={env} variant="body2" color="text.primary">
+                    {t(`customObjects.panel.${env}`)}:{' '}
+                    {t(`customObjects.envStatus.${envState.status}`)}
+                    {envState.objectTypeId ? ` · ${envState.objectTypeId}` : ''}
+                  </Typography>
+                );
+              })}
             </Box>
 
             <Box>
               <Typography variant="subtitle2">{t('customObjects.panel.properties')}</Typography>
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
                 {definition.properties.map((p) => (
-                  <Chip key={p.name} size="small" variant="outlined" label={`${p.label} (${p.type})`} />
+                  <Chip
+                    key={p.name}
+                    size="small"
+                    variant="outlined"
+                    label={`${p.label} (${p.type})`}
+                  />
                 ))}
               </Stack>
             </Box>
 
             <Divider />
             <Typography variant="subtitle2">{t('customObjects.panel.pendingChanges')}</Typography>
-            {(definition.pendingChanges ?? []).length === 0 ? (
+            {pendingChangesOf(definition).length === 0 ? (
               <Typography variant="body2" color="text.primary">
                 {t('customObjects.panel.noChanges')}
               </Typography>
             ) : (
-              (definition.pendingChanges ?? []).map((change) => (
-                <Box key={change.id}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {change.summary}
-                  </Typography>
-                  <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
+              CUSTOM_OBJECT_ENVIRONMENTS.map((env) => {
+                const change = definition.environments[env].pendingChange;
+                if (!change) return null;
+                return (
+                  <Box key={env}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {change.summary}
+                    </Typography>
                     <Button
                       size="small"
-                      variant="outlined"
+                      variant={env === 'production' ? 'contained' : 'outlined'}
                       startIcon={<CheckCircleIcon />}
-                      disabled={busy || change.appliedToSandbox}
-                      onClick={() => onApply(change.id, 'sandbox')}
+                      disabled={busy}
+                      sx={{ mt: 0.5 }}
+                      onClick={() => onApply(change.id, env)}
                     >
-                      {t('customObjects.changes.applySandbox')}
+                      {t(
+                        `customObjects.changes.${env === 'production' ? 'applyProduction' : 'applySandbox'}`,
+                      )}
                     </Button>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      startIcon={<CheckCircleIcon />}
-                      disabled={busy || change.appliedToProduction}
-                      onClick={() => onApply(change.id, 'production')}
-                    >
-                      {t('customObjects.changes.applyProduction')}
-                    </Button>
-                  </Stack>
-                </Box>
-              ))
+                  </Box>
+                );
+              })
             )}
-
-            <Divider />
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              <Button variant="outlined" startIcon={<EditIcon />} onClick={() => onEdit(definition)}>
-                {t('customObjects.panel.edit')}
-              </Button>
-              <Button
-                color="error"
-                variant="outlined"
-                startIcon={<ArchiveIcon />}
-                disabled={busy}
-                onClick={() => void handleArchive(definition)}
-              >
-                {t('customObjects.panel.archive')}
-              </Button>
-              <Box sx={{ flexGrow: 1 }} />
-              <Button color="inherit" startIcon={<DeleteIcon />} onClick={() => void handleDelete(definition.id)}>
-                {t('customObjects.panel.deleteDraft')}
-              </Button>
-              <Button startIcon={<CloseIcon />} onClick={onClose}>
-                {t('customObjects.panel.close')}
-              </Button>
-            </Stack>
           </Stack>
         ) : null}
       </Box>

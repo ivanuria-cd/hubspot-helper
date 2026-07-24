@@ -12,7 +12,8 @@
     "openProject": "Open project {{name}}",
     "deleteProject": "Delete project {{name}}",
     "importProject": "Import project",
-    "exportProject": "Export project {{name}}"
+    "exportProject": "Export project {{name}}",
+    "version": "v{{version}}"
   },
   "projectFile": {
     "exportSuccess": "Project exported to {{path}}",
@@ -647,7 +648,10 @@
       "confirmArchive": "Confirm archive",
       "archiveWarning": "Archiving requires deleting the object's records and properties in HubSpot first.",
       "deleteDraft": "Delete draft",
-      "close": "Close"
+      "close": "Close",
+      "environments": "Status per environment",
+      "sandbox": "Sandbox",
+      "production": "Production"
     },
     "wizard": {
       "title": "Create custom object",
@@ -696,7 +700,12 @@
     "deleteDraftTitle": "Delete draft",
     "deleteDraftBody": "This deletes the object draft. This action cannot be undone. Continue?",
     "syncToastDone": "Synchronization complete.",
-    "syncToastError": "Could not synchronize: {{error}}"
+    "syncToastError": "Could not synchronize: {{error}}",
+    "envStatus": {
+      "absent": "absent",
+      "created": "created",
+      "divergent": "diverges"
+    }
   },
   "forms": {
     "title": "CRM / Forms",

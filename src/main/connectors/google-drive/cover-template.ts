@@ -64,9 +64,7 @@ export function buildCover(input: CoverInput): CoverContent {
 /** Renderiza la portada como texto plano (válido para Docs y como cabecera de Sheets). */
 export function renderCoverText(cover: CoverContent): string {
   const header = `${cover.title}\n\nschema_version: ${cover.schemaVersion}\n`;
-  const body = cover.sections
-    .map((section) => `\n${section.heading}\n${section.body}\n`)
-    .join('');
+  const body = cover.sections.map((section) => `\n${section.heading}\n${section.body}\n`).join('');
   const footer =
     '\n— Generado por RevOps Assistant (Cloud District). No edites las zonas marcadas como gestionadas por la app. —\n';
   return `${header}${body}${footer}`;
@@ -82,7 +80,11 @@ function rgb(hex: string) {
   return { red: ((n >> 16) & 255) / 255, green: ((n >> 8) & 255) / 255, blue: (n & 255) / 255 };
 }
 
-function paragraphStyle(start: number, end: number, namedStyleType: string): Record<string, unknown> {
+function paragraphStyle(
+  start: number,
+  end: number,
+  namedStyleType: string,
+): Record<string, unknown> {
   return {
     updateParagraphStyle: {
       range: { startIndex: start, endIndex: end },
@@ -92,8 +94,15 @@ function paragraphStyle(start: number, end: number, namedStyleType: string): Rec
   };
 }
 
-function textStyle(start: number, end: number, style: Record<string, unknown>, fields: string): Record<string, unknown> {
-  return { updateTextStyle: { range: { startIndex: start, endIndex: end }, textStyle: style, fields } };
+function textStyle(
+  start: number,
+  end: number,
+  style: Record<string, unknown>,
+  fields: string,
+): Record<string, unknown> {
+  return {
+    updateTextStyle: { range: { startIndex: start, endIndex: end }, textStyle: style, fields },
+  };
 }
 
 /**
@@ -101,7 +110,10 @@ function textStyle(start: number, end: number, style: Record<string, unknown>, f
  * el texto de la portada (1 al inicio del documento). Las posiciones se derivan del mismo layout
  * determinista de `renderCoverText`.
  */
-export function buildCoverDocStyleRequests(cover: CoverContent, baseIndex = 1): Array<Record<string, unknown>> {
+export function buildCoverDocStyleRequests(
+  cover: CoverContent,
+  baseIndex = 1,
+): Array<Record<string, unknown>> {
   const requests: Array<Record<string, unknown>> = [];
   const font = { weightedFontFamily: { fontFamily: FONT_PRIMARY } };
 
@@ -120,7 +132,14 @@ export function buildCoverDocStyleRequests(cover: CoverContent, baseIndex = 1): 
 
   const schemaText = `schema_version: ${cover.schemaVersion}`;
   const schemaStart = titleStart + cover.title.length + 2;
-  requests.push(textStyle(schemaStart, schemaStart + schemaText.length, { bold: true, ...font }, 'bold,weightedFontFamily'));
+  requests.push(
+    textStyle(
+      schemaStart,
+      schemaStart + schemaText.length,
+      { bold: true, ...font },
+      'bold,weightedFontFamily',
+    ),
+  );
 
   // body sections: cada una `\n${heading}\n${body}\n`
   let cursor = schemaStart + schemaText.length + 1;

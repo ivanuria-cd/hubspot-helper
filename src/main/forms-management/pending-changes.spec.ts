@@ -110,8 +110,20 @@ describe('pending-changes (formularios)', () => {
       ],
     };
     const missing: FieldCoverageItem[] = [
-      { hubspotName: 'firstname', label: 'Nombre', objectType: 'contacts', fieldType: 'single_line_text', status: 'missing' },
-      { hubspotName: 'phone', label: 'Teléfono', objectType: 'contacts', fieldType: 'phone', status: 'missing' },
+      {
+        hubspotName: 'firstname',
+        label: 'Nombre',
+        objectType: 'contacts',
+        fieldType: 'single_line_text',
+        status: 'missing',
+      },
+      {
+        hubspotName: 'phone',
+        label: 'Teléfono',
+        objectType: 'contacts',
+        fieldType: 'phone',
+        status: 'missing',
+      },
     ];
     const change = buildAddFieldsChange(form, 'contacts', missing, deps);
     expect(change.operation).toBe('add_fields');
@@ -146,7 +158,12 @@ describe('pending-changes (formularios)', () => {
         {
           fields: [
             { objectTypeId: '0-1', name: 'email', label: 'Email', fieldType: 'email' },
-            { objectTypeId: '0-1', name: 'firstname', label: 'Nombre', fieldType: 'single_line_text' },
+            {
+              objectTypeId: '0-1',
+              name: 'firstname',
+              label: 'Nombre',
+              fieldType: 'single_line_text',
+            },
           ],
         },
       ],
@@ -247,7 +264,11 @@ describe('pending-changes (formularios)', () => {
     expect(consentMissingRequired(merged)).toEqual([]);
     // no pisa lo ya puesto por el usuario
     const kept = mergeConsentTemplate(
-      { type: 'explicit_consent_to_process', privacyText: 'MÍO', communicationsCheckboxes: [{ subscriptionTypeId: 2, label: 'X', required: true }] },
+      {
+        type: 'explicit_consent_to_process',
+        privacyText: 'MÍO',
+        communicationsCheckboxes: [{ subscriptionTypeId: 2, label: 'X', required: true }],
+      },
       { type: 'explicit_consent_to_process', privacyText: 'OTRO' },
     );
     expect(kept.privacyText).toBe('MÍO');

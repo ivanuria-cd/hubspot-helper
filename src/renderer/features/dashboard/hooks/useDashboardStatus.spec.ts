@@ -12,8 +12,17 @@ function setApi(overrides: Record<string, unknown> = {}): void {
     }),
     gdriveGetStatus: vi.fn().mockResolvedValue({ folderId: 'f', folderName: 'Carpeta' }),
     mcpGetStatus: vi.fn().mockResolvedValue({ running: true, port: 5000, toolCount: 12 }),
-    entriesList: vi.fn().mockResolvedValue([{ pendingChanges: [{}, {}] }, { pendingChanges: [{}] }]),
-    objectsListSchemas: vi.fn().mockResolvedValue([{ pendingChanges: [{}] }]),
+    entriesList: vi
+      .fn()
+      .mockResolvedValue([{ pendingChanges: [{}, {}] }, { pendingChanges: [{}] }]),
+    objectsListSchemas: vi.fn().mockResolvedValue([
+      {
+        environments: {
+          sandbox: { status: 'absent', pendingChange: { id: 'c1' } },
+          production: { status: 'absent' },
+        },
+      },
+    ]),
     formsPendingChanges: vi.fn().mockResolvedValue([{}, {}]),
     ...overrides,
   };

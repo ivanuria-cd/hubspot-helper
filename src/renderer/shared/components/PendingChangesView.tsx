@@ -10,6 +10,11 @@ export interface PendingChangeRow {
   summary: string;
   appliedToSandbox: boolean;
   appliedToProduction: boolean;
+  /**
+   * Si está presente, la fila representa un cambio de UN entorno concreto (modelo por entorno,
+   * SPEC-0007 §34): se muestra un único botón «Aplicar en {environment}» en vez de los dos.
+   */
+  environment?: HubSpotEnvironment;
 }
 
 interface PendingChangesViewProps {
@@ -42,24 +47,40 @@ export function PendingChangesView({
             [{String(index + 1).padStart(2, '0')}] {row.name} — {row.summary}
           </Typography>
           <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<CheckCircleIcon />}
-              disabled={busy || row.appliedToSandbox}
-              onClick={() => onApply(row.id, 'sandbox')}
-            >
-              {t(`${i18nPrefix}.applySandbox`)}
-            </Button>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<CheckCircleIcon />}
-              disabled={busy || row.appliedToProduction}
-              onClick={() => onApply(row.id, 'production')}
-            >
-              {t(`${i18nPrefix}.applyProduction`)}
-            </Button>
+            {row.environment ? (
+              <Button
+                size="small"
+                variant={row.environment === 'production' ? 'contained' : 'outlined'}
+                startIcon={<CheckCircleIcon />}
+                disabled={busy}
+                onClick={() => onApply(row.id, row.environment as HubSpotEnvironment)}
+              >
+                {t(
+                  `${i18nPrefix}.${row.environment === 'production' ? 'applyProduction' : 'applySandbox'}`,
+                )}
+              </Button>
+            ) : (
+              <>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<CheckCircleIcon />}
+                  disabled={busy || row.appliedToSandbox}
+                  onClick={() => onApply(row.id, 'sandbox')}
+                >
+                  {t(`${i18nPrefix}.applySandbox`)}
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<CheckCircleIcon />}
+                  disabled={busy || row.appliedToProduction}
+                  onClick={() => onApply(row.id, 'production')}
+                >
+                  {t(`${i18nPrefix}.applyProduction`)}
+                </Button>
+              </>
+            )}
             <Button
               size="small"
               color="inherit"
@@ -69,17 +90,21 @@ export function PendingChangesView({
             >
               {t(`${i18nPrefix}.discard`)}
             </Button>
-            <Box sx={{ flexGrow: 1 }} />
-            <Typography variant="body2" color="text.primary" sx={{ alignSelf: 'center' }}>
-              {t(`${i18nPrefix}.state`)}:{' '}
-              {row.appliedToSandbox
-                ? t(`${i18nPrefix}.sandboxDone`)
-                : t(`${i18nPrefix}.sandboxPending`)}{' '}
-              ·{' '}
-              {row.appliedToProduction
-                ? t(`${i18nPrefix}.productionDone`)
-                : t(`${i18nPrefix}.productionPending`)}
-            </Typography>
+            {row.environment ? null : (
+              <>
+                <Box sx={{ flexGrow: 1 }} />
+                <Typography variant="body2" color="text.primary" sx={{ alignSelf: 'center' }}>
+                  {t(`${i18nPrefix}.state`)}:{' '}
+                  {row.appliedToSandbox
+                    ? t(`${i18nPrefix}.sandboxDone`)
+                    : t(`${i18nPrefix}.sandboxPending`)}{' '}
+                  ·{' '}
+                  {row.appliedToProduction
+                    ? t(`${i18nPrefix}.productionDone`)
+                    : t(`${i18nPrefix}.productionPending`)}
+                </Typography>
+              </>
+            )}
           </Stack>
         </Paper>
       ))}

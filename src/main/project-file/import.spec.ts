@@ -29,10 +29,17 @@ function makeContributor(store: Map<string, unknown>): SectionContributor {
 
 describe('import', () => {
   it('round-trip fiel export -> import', () => {
-    const src = new Map<string, unknown>([['p1', { entries: [{ name: 'a' }], origins: [{ id: 'o' }] }]]);
+    const src = new Map<string, unknown>([
+      ['p1', { entries: [{ name: 'a' }], origins: [{ id: 'o' }] }],
+    ]);
     const exportRegistry = createSectionRegistry();
     exportRegistry.register(makeContributor(src));
-    const entries = buildArchiveEntries(project(), exportRegistry, '1.0.0', '2026-06-23T00:00:00.000Z');
+    const entries = buildArchiveEntries(
+      project(),
+      exportRegistry,
+      '1.0.0',
+      '2026-06-23T00:00:00.000Z',
+    );
 
     const dst = new Map<string, unknown>();
     const importRegistry = createSectionRegistry();

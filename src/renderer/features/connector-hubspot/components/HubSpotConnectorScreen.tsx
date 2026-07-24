@@ -49,7 +49,10 @@ export function HubSpotConnectorScreen(): JSX.Element | null {
     const result = await saveToken(environment, token.trim());
     if (result.success) {
       setToken('');
-      notify({ message: t('hubspot.saveSuccess', { portal: result.portalName ?? '' }), severity: 'success' });
+      notify({
+        message: t('hubspot.saveSuccess', { portal: result.portalName ?? '' }),
+        severity: 'success',
+      });
     } else {
       notify({ message: t('hubspot.saveError', { error: result.error ?? '' }), severity: 'error' });
     }
@@ -85,7 +88,10 @@ export function HubSpotConnectorScreen(): JSX.Element | null {
             helperText={t('hubspot.tokenHelp')}
             value={token}
             onChange={(event) => setToken(event.target.value)}
-            inputProps={{ 'aria-label': t('hubspot.tokenLabel'), 'aria-describedby': tokenHelp.describedById }}
+            inputProps={{
+              'aria-label': t('hubspot.tokenLabel'),
+              'aria-describedby': tokenHelp.describedById,
+            }}
             InputProps={{
               endAdornment: <InputAdornment position="end">{tokenHelp.tooltip}</InputAdornment>,
             }}
@@ -112,7 +118,6 @@ export function HubSpotConnectorScreen(): JSX.Element | null {
             ) : null}
           </Stack>
         </Box>
-
 
         <Divider />
 

@@ -19,6 +19,8 @@ export function createElectronFormService(deps: ElectronFormServiceDeps): FormSe
     subscriptionsApiFor: (projectId) => createSubscriptionsApi({ request, projectId }),
     entriesFor: (projectId) => propertyStore.get(projectId).entries,
     originsFor: (projectId) => propertyStore.get(projectId).origins,
+    activeEnvironment: (projectId) =>
+      deps.hubspot.getStatus(projectId)?.activeEnvironment ?? 'production',
     newId: () => randomUUID(),
     now: () => new Date().toISOString(),
   });

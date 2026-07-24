@@ -8,7 +8,13 @@ import {
 
 const sample: PropertyDriveState = {
   origins: [
-    { id: 'o1', name: 'Salesforce', type: 'migration', objects: [], createdAt: '2026-06-11T00:00:00.000Z' },
+    {
+      id: 'o1',
+      name: 'Salesforce',
+      type: 'migration',
+      objects: [],
+      createdAt: '2026-06-11T00:00:00.000Z',
+    },
   ],
   entries: [
     {

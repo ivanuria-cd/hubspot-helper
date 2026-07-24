@@ -4,9 +4,11 @@
  * No se parsea el Sheets «bonito»; este documento es el contrato de carga.
  */
 import type { CustomObjectDefinition } from '@shared/types/custom-objects';
+import { migrateDefinitions } from './migrate';
 
 export const CUSTOM_OBJECTS_STATE_FEATURE_KEY = 'custom-objects-state';
-export const CUSTOM_OBJECTS_STATE_SCHEMA_VERSION = 1;
+// v2: estado por entorno (SPEC-0007 §34). `parse` migra v1→v2.
+export const CUSTOM_OBJECTS_STATE_SCHEMA_VERSION = 2;
 
 export interface CustomObjectsDriveState {
   objects: CustomObjectDefinition[];
@@ -37,7 +39,8 @@ export function parseCustomObjectsState(
     throw new Error('El documento es de una versión más nueva que la app.');
   }
   return {
-    objects: parsed.objects ?? [],
+    // Migra v1→v2 (estado por entorno); idempotente si ya es v2.
+    objects: migrateDefinitions(parsed.objects ?? []),
     schemaVersion: parsed.schema_version,
   };
 }

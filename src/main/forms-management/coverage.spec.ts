@@ -76,7 +76,11 @@ describe('coverage', () => {
 
   it('expectedProperties deriva las propiedades destino del origen para el objeto', () => {
     const expected = expectedProperties(entries, 'o1', 'contacts');
-    expect(expected.map((i) => i.hubspotName).sort()).toEqual(['custom_tier', 'email', 'firstname']);
+    expect(expected.map((i) => i.hubspotName).sort()).toEqual([
+      'custom_tier',
+      'email',
+      'firstname',
+    ]);
     // email se mapea a campo email; select → dropdown
     expect(expected.find((i) => i.hubspotName === 'email')?.fieldType).toBe('email');
     expect(expected.find((i) => i.hubspotName === 'custom_tier')?.fieldType).toBe('dropdown');
@@ -87,7 +91,11 @@ describe('coverage', () => {
     expect(report.expected).toBe(3);
     expect(report.present).toBe(1);
     expect(report.missing).toBe(2);
-    expect(missingItems(report).map((i) => i.hubspotName).sort()).toEqual(['custom_tier', 'email']);
+    expect(
+      missingItems(report)
+        .map((i) => i.hubspotName)
+        .sort(),
+    ).toEqual(['custom_tier', 'email']);
   });
 
   it('un formulario completo reporta todo present', () => {

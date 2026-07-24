@@ -12,7 +12,8 @@
     "openProject": "Obre el projecte {{name}}",
     "deleteProject": "Elimina el projecte {{name}}",
     "importProject": "Importa un projecte",
-    "exportProject": "Exporta el projecte {{name}}"
+    "exportProject": "Exporta el projecte {{name}}",
+    "version": "v{{version}}"
   },
   "projectFile": {
     "exportSuccess": "Projecte exportat a {{path}}",
@@ -647,7 +648,10 @@
       "confirmArchive": "Confirma l'arxivat",
       "archiveWarning": "Arxivar requereix esborrar abans els registres i propietats de l'objecte a HubSpot.",
       "deleteDraft": "Elimina l'esborrany",
-      "close": "Tanca"
+      "close": "Tanca",
+      "environments": "Estat per entorn",
+      "sandbox": "Sandbox",
+      "production": "Producció"
     },
     "wizard": {
       "title": "Crea objecte personalitzat",
@@ -696,7 +700,12 @@
     "deleteDraftTitle": "Elimina l'esborrany",
     "deleteDraftBody": "S'eliminarà l'esborrany de l'objecte. Aquesta acció no es pot desfer. Vols continuar?",
     "syncToastDone": "Sincronització completada.",
-    "syncToastError": "No s'ha pogut sincronitzar: {{error}}"
+    "syncToastError": "No s'ha pogut sincronitzar: {{error}}",
+    "envStatus": {
+      "absent": "no existeix",
+      "created": "creat",
+      "divergent": "divergeix"
+    }
   },
   "forms": {
     "title": "CRM / Formularis",

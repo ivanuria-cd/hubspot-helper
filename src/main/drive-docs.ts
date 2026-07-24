@@ -158,7 +158,8 @@ export function createDriveDocs(deps: DriveDocsDeps) {
           new Date().toISOString(),
         ),
       stateFeatureKey: FORMS_STATE_FEATURE_KEY,
-      serializeState: () => serializeFormsState({ forms: formsList, links }),
+      serializeState: () =>
+        serializeFormsState({ forms: formsList, links, mappings: forms.listMappings(projectId) }),
       markWritten: () => forms.markDriveWritten({ projectId }),
     });
   }

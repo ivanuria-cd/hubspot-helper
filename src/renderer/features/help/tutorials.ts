@@ -68,10 +68,7 @@ export function tutorialFeatures(): string[] {
   return Array.from(new Set(tutorials.map((tutorial) => tutorial.feature)));
 }
 
-export function resolveContent(
-  entry: TutorialEntry,
-  lang: SupportedLanguage,
-): ResolvedTutorial {
+export function resolveContent(entry: TutorialEntry, lang: SupportedLanguage): ResolvedTutorial {
   const direct = entry.content[lang];
   if (direct !== undefined) {
     return { content: direct, isFallback: false, shownLanguage: lang };

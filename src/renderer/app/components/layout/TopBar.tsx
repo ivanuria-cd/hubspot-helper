@@ -44,13 +44,15 @@ export function TopBar(): JSX.Element {
 
   const projectBase = activeProject ? `/project/${activeProject.id}` : '';
   const sectionKey = useSectionLabelKey(projectBase);
-  const hasUpdate =
-    updateStatus?.state === 'available' || updateStatus?.state === 'downloaded';
+  const hasUpdate = updateStatus?.state === 'available' || updateStatus?.state === 'downloaded';
 
   const selectEnvironment = async (environment: HubSpotEnvironment): Promise<void> => {
     setEnvAnchor(null);
     if (!activeProject || environment === hubspotEnvironment) return;
-    const result = await window.api.hubspotSetEnvironment({ projectId: activeProject.id, environment });
+    const result = await window.api.hubspotSetEnvironment({
+      projectId: activeProject.id,
+      environment,
+    });
     if (result.success) setHubspotEnvironment(environment);
   };
 

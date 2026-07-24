@@ -116,10 +116,14 @@ export function buildArchiveChange(
   };
 }
 
-function arraysEqual(a?: string[], b?: string[]): boolean {
-  const left = [...(a ?? [])].sort();
-  const right = [...(b ?? [])].sort();
-  return left.length === right.length && left.every((v, i) => v === right[i]);
+/**
+ * true si todas las entradas de `local` están en `remote`. HubSpot expande automáticamente
+ * requiredProperties/searchableProperties/secondaryDisplayProperties (añade la propiedad principal
+ * y/o propiedades de sistema); comparar por contención evita la divergencia perpetua (SPEC-0007 §36).
+ */
+function subsetOf(local?: string[], remote?: string[]): boolean {
+  const set = new Set(remote ?? []);
+  return (local ?? []).every((item) => set.has(item));
 }
 
 /** Compara la definición local con el schema remoto y devuelve un `update_schema` si difieren. */
@@ -132,9 +136,9 @@ export function diffSchema(
     def.labels.singular !== (remote.labels?.singular ?? '') ||
     def.labels.plural !== (remote.labels?.plural ?? '') ||
     def.primaryDisplayProperty !== (remote.primaryDisplayProperty ?? '') ||
-    !arraysEqual(def.requiredProperties, remote.requiredProperties) ||
-    !arraysEqual(def.secondaryDisplayProperties, remote.secondaryDisplayProperties) ||
-    !arraysEqual(def.searchableProperties, remote.searchableProperties);
+    !subsetOf(def.requiredProperties, remote.requiredProperties) ||
+    !subsetOf(def.secondaryDisplayProperties, remote.secondaryDisplayProperties) ||
+    !subsetOf(def.searchableProperties, remote.searchableProperties);
 
   if (!diverges) return [];
   return [
@@ -161,22 +165,19 @@ export function markApplied(change: SchemaChange, environment: HubSpotEnvironmen
 }
 
 /**
- * Preserva la identidad del cambio entre reconciliaciones (SPEC-0007 §30, patrón SPEC-0006 §54.7.1):
- * casa por `operation` y hereda `id`/`createdAt`/flags del cambio previo equivalente. Evita `changeId`
- * efímeros y la pérdida de `appliedToSandbox`/`appliedToProduction` al re-sincronizar.
+ * Preserva la identidad del cambio pendiente de UN entorno entre reconciliaciones (SPEC-0007 §34,
+ * patrón §30): si el cambio previo del mismo entorno comparte `operation`, hereda `id`/`createdAt`/flags.
+ * Evita `changeId` efímeros al re-sincronizar.
  */
-export function preserveIdentity(fresh: SchemaChange[], previous: SchemaChange[]): SchemaChange[] {
-  const prevByOperation = new Map(previous.map((change) => [change.operation, change]));
-  return fresh.map((change) => {
-    const prior = prevByOperation.get(change.operation);
-    return prior
-      ? {
-          ...change,
-          id: prior.id,
-          createdAt: prior.createdAt,
-          appliedToSandbox: prior.appliedToSandbox,
-          appliedToProduction: prior.appliedToProduction,
-        }
-      : change;
-  });
+export function preserveIdentityOne(fresh: SchemaChange, previous?: SchemaChange): SchemaChange {
+  if (previous && previous.operation === fresh.operation) {
+    return {
+      ...fresh,
+      id: previous.id,
+      createdAt: previous.createdAt,
+      appliedToSandbox: previous.appliedToSandbox,
+      appliedToProduction: previous.appliedToProduction,
+    };
+  }
+  return fresh;
 }

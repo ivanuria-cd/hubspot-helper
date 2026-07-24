@@ -221,7 +221,15 @@ export function createPropertiesApi(deps: PropertiesApiDeps) {
     });
   }
 
-  return { listProperties, createProperty, patchProperty, deleteProperty, listGroups, createGroup, deleteGroup };
+  return {
+    listProperties,
+    createProperty,
+    patchProperty,
+    deleteProperty,
+    listGroups,
+    createGroup,
+    deleteGroup,
+  };
 }
 
 export type PropertiesApi = ReturnType<typeof createPropertiesApi>;

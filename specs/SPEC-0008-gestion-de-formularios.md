@@ -986,8 +986,8 @@ Corrección (alinear al contrato):
 
 1. Los tres wizards: `onSubmit: (...) => Promise<void>`, importan `useSnackbar` + `BusyButton`, añaden estado
    `submitting`, y su handler pasa a `async`: `setSubmitting(true); try { await onSubmit(...); onClose(); } catch
-   (error) { notify({ message: error instanceof Error ? error.message : t('common.loadError'), severity: 'error' }) }
-   finally { setSubmitting(false); }`. El `Button` de guardar pasa a `BusyButton busy={submitting}`.
+(error) { notify({ message: error instanceof Error ? error.message : t('common.loadError'), severity: 'error' }) }
+finally { setSubmitting(false); }`. El `Button` de guardar pasa a `BusyButton busy={submitting}`.
 2. `FormsManagementScreen`: los handlers devuelven la promesa (sin `void`) y mueven `setView('changes')`
    (EditFormWizard, solo al editar un form) y `loadCoverage` (LinkOriginModal) a después del `await` (solo en éxito).
    `handleEditSubmit` pasa a `async`.
@@ -1004,3 +1004,99 @@ Alcance: `NewFormWizard.tsx`, `EditFormWizard.tsx`, `LinkOriginModal.tsx`, `Form
 `handleEditSubmit` pasa a `async` moviendo `setView('changes')` tras el `await`). typecheck del renderer y ESLint de
 los 4 ficheros en verde en sandbox; los specs del renderer no corren en el sandbox por el tiempo de arranque
 (jsdom+MUI), se ejecutan en la máquina del usuario. Requiere rebuild de la app.
+
+## 40. Adopción de la cabecera canónica del panel lateral (SPEC-0002 §39) (PROPUESTO — pendiente de validación, 2026-07-23)
+
+`FormPanel` (`forms-management/components/FormPanel.tsx`) alinea su cabecera con la norma de **[SPEC-0002
+§39](SPEC-0002-app-shell.md)** (referencia: `EntryPanel`):
+
+- **Editar** pasa de `Button` con texto (`:58-62`, condicional a `form.formType === 'hubspot'`) a `IconButton`
+  solo-icono con `EditIcon` en la cabecera, manteniendo la condición y el `disabled={busy}`.
+- **Cerrar** ya es `IconButton` (`CloseIcon`, `:63-65`): se conserva como **último** elemento de la cabecera (norma ya
+  cumplida).
+- `FormPanel` no tiene badge de estado; el orden queda `Título (flexGrow) + IconButton Editar? + IconButton Cerrar`.
+- Las acciones de sección del cuerpo (**Vincular origen** `LinkIcon`, **Añadir faltantes** `AddIcon`) se mantienen como
+  `Button` con texto (acciones contextuales de sección, §39.2).
+
+`aria-label` de Editar con la clave ya existente `forms.panel.edit` (hoy label de `Button`); `forms.panel.close` ya se
+usa como `aria-label`. Sin i18n nueva.
+
+**Alcance.** Solo `FormPanel.tsx`. Verificación: el `IconButton` de editar expone `aria-label` y solo aparece en
+formularios `hubspot`. Requiere rebuild de la app; typecheck/e2e en la máquina del usuario.
+
+> Nota de numeración: la §37 aparece tras la §38 y hay dos «§27» en este SPEC (erratas preexistentes). Se mantienen y
+> solo se señalan; esta sección continúa como §40 (la última era §39).
+
+## 41. Estado por entorno de los formularios mediante diccionario de correspondencia (PROPUESTO — pendiente de validación, 2026-07-23, rev. 2)
+
+> Rev. 2 (decisión del usuario): en vez de resolver por `name` en HubSpot, la app mantiene un **diccionario de
+> correspondencia** de ids por entorno. Como los formularios se crean desde la app, la relación sandbox↔producción se
+> conoce con certeza al crear; no hay que adivinarla por nombre. El diccionario se guarda en el **estado local** y en los
+> **documentos de Drive**.
+
+**41.1 Síntoma y causa.** `update_form`/`add_fields` fijan `change.formId = form.id` (`pending-changes.ts:237,372`),
+donde `form` sale del inventario, que `syncHubspot` llena con el **entorno activo** (`service.ts:85,102`). `applyChange`
+hace `patchForm(change.formId, …, environment)` (`service.ts:322`); si se aplica en el **otro** entorno, ese `id` no
+existe → error de HubSpot. `create_form` no falla (no usa `formId`) pero al aplicarlo en ambos sobrescribe
+`change.formId` con el último y no registra el id por entorno. Raíz: forms identifica por `id` (distinto por portal) y
+el inventario es global; no hay `id` por entorno ni un identificador estable natural (el `name` no es único en forms).
+
+**41.2 Decisión.** Diccionario de correspondencia por formulario lógico: cada formulario gestionado por la app tiene una
+entrada con sus ids de HubSpot por entorno, poblada al aplicar la creación en cada entorno. Los `update_form`/`add_fields`
+resuelven el id del entorno destino **consultando el diccionario**, nunca buscando por `name`. No se rediseña el
+inventario `HubSpotForm`.
+
+**41.3 Modelo (`shared/types/forms.ts`).**
+
+- Nuevo `FormEnvMapping`: `{ key: string (uuid local); name: string; ids: { sandbox?: string; production?: string } }`.
+- `FormsStore` y `FormsDriveState` ganan `mappings: FormEnvMapping[]`.
+- `FormChange.formId?: string` → `localFormId?: string` (referencia a `FormEnvMapping.key`). `FormApplyChangeResult.formId`
+  = id del entorno aplicado (se mantiene).
+- `EnvScopedId` se promueve a un tipo compartido (hoy en `custom-objects.ts`).
+
+**41.4 Construcción.**
+
+- `create_form`: genera `localFormId` (uuid) y una entrada de diccionario sin ids.
+- `update_form`/`add_fields`: desde el inventario (form.id del entorno activo E). Busca la entrada con `ids[E] === form.id`;
+  si existe, `localFormId = entrada.key`; si no, crea una entrada nueva con `ids[E] = form.id`, `name = form.name` (registra
+  el formulario importado en el entorno activo).
+
+**41.5 `applyChange`.**
+
+- `create_form`: `id = createForm(payload, entorno)`; upsert de la entrada `localFormId` con `ids[entorno] = id` y `name`;
+  crea el link a orígenes si procede.
+- `update_form`/`add_fields`: `id = mapping(localFormId).ids[entorno]`; si falta → error «el formulario aún no existe en
+  {entorno}; aplica antes su creación en ese entorno» (sin buscar por `name`); `patchForm(id, …, entorno)`.
+- Tras aplicar, persiste `mappings` (estado local) y marca el proyecto como cambiado para que el documento de Drive se
+  actualice al escribir.
+
+**41.6 Persistencia (estado local + Drive).**
+
+- Estado local (electron-store): `state.mappings`.
+- Documento companion de Drive: `FormsDriveState` gana `mappings`; `FORMS_STATE_SCHEMA_VERSION` 1→2 con migración v1→v2
+  (`mappings: parsed.mappings ?? []`). El `.rvproj` usa `FormsDriveState`, así que hereda el diccionario y el bump de
+  versión (contributor `forms-management`, `index.ts`).
+- Migración de `changes` viejos (electron-store, sin versión): lazy — un change con `formId` (sin `localFormId`) se vincula
+  a/crea una entrada del diccionario con `ids[activo] = formId` al prepararlo o aplicarlo (best-effort; el entorno del id
+  viejo se asume el activo actual).
+
+**41.7 Conector.** `createForm`/`patchForm` ya reciben entorno. Ya **no** hace falta `listForms(environment)` para la
+resolución (se elimina la búsqueda por `name`).
+
+**41.8 MCP/UI.** `forms_pending_changes` refleja `localFormId` y, opcionalmente, en qué entornos existe el formulario
+(del diccionario). La UI puede mostrar sandbox/producción por formulario (opcional).
+
+**41.9 Casos límite.** `update_form` sobre un entorno donde aún no se creó el formulario → error claro (aplica antes la
+creación). Formularios importados (no creados por la app): se registran en el entorno activo al preparar un cambio; el
+otro entorno se puebla al crearlo/aplicarlo allí. Sin dependencia del `name` → sin ambigüedad (resuelve el límite de la
+rev. 1).
+
+**41.10 Tests.** `pending-changes.spec` (`localFormId`), `service.spec` (create puebla `ids[entorno]`; update usa el id del
+diccionario del entorno destino; error si falta; sin name-matching), `drive-state.spec` (round-trip v2 + migración v1→v2 +
+`mappings`), `mcp-tools.spec`. Reescritura con validación humana (cambio de contrato), SPEC-0000 §8.
+
+**41.11 Alcance.** `shared/types/forms.ts` (`FormEnvMapping` + `FormChange.localFormId`), `forms-management/{store,
+pending-changes,service,drive-state,mcp-tools}.ts`, `index.ts` (contributor `.rvproj` hereda `FORMS_STATE_SCHEMA_VERSION`
+2), tests. El diccionario se guarda en estado local y en los documentos de Drive (y en `.rvproj`). Requiere rebuild
+app/MCP; typecheck/suite en la máquina del usuario + validación funcional (crear en sandbox, aplicar la creación en
+producción, editar y comprobar que actualiza el formulario correcto en cada entorno).

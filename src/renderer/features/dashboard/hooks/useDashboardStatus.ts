@@ -1,4 +1,5 @@
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
+import { pendingChangesOf } from '@shared/types/custom-objects';
 import { useAsyncResource } from '@shared/hooks/useAsyncResource';
 
 interface DashboardData {
@@ -49,7 +50,7 @@ export function useDashboardStatus(projectId: string): DashboardStatus & { reloa
       const mcp2 = { running: mcp.running, toolCount: mcp.toolCount, port: mcp.port };
       const pending = {
         properties: (entries ?? []).reduce((n, e) => n + (e.pendingChanges?.length ?? 0), 0),
-        objects: (defs ?? []).reduce((n, d) => n + (d.pendingChanges?.length ?? 0), 0),
+        objects: (defs ?? []).reduce((n, d) => n + pendingChangesOf(d).length, 0),
         forms: (formChanges ?? []).length,
       };
       return {

@@ -42,8 +42,6 @@ describe('FieldTooltip', () => {
     button.focus();
     expect(button).toHaveFocus();
     fireEvent.mouseOver(button);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      i18n.t('hubspot.fieldHelp.token'),
-    );
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(i18n.t('hubspot.fieldHelp.token'));
   });
 });

@@ -52,7 +52,11 @@ export function FormPendingChangesView({
               size="small"
               color={change.appliedToSandbox ? 'primary' : 'default'}
               variant={change.appliedToSandbox ? 'filled' : 'outlined'}
-              label={change.appliedToSandbox ? t('forms.changes.sandboxDone') : t('forms.changes.sandboxPending')}
+              label={
+                change.appliedToSandbox
+                  ? t('forms.changes.sandboxDone')
+                  : t('forms.changes.sandboxPending')
+              }
             />
             <Chip
               size="small"
@@ -93,7 +97,13 @@ export function FormPendingChangesView({
               >
                 {t('forms.changes.applyProduction')}
               </Button>
-              <Button size="small" color="error" startIcon={<DeleteIcon />} disabled={busy} onClick={() => void handleDiscard(change.id)}>
+              <Button
+                size="small"
+                color="error"
+                startIcon={<DeleteIcon />}
+                disabled={busy}
+                onClick={() => void handleDiscard(change.id)}
+              >
                 {t('forms.changes.discard')}
               </Button>
             </Stack>

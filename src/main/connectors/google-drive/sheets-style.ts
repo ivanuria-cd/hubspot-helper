@@ -24,7 +24,11 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export interface SheetMeta {
-  properties?: { sheetId?: number; title?: string; gridProperties?: { rowCount?: number; columnCount?: number } };
+  properties?: {
+    sheetId?: number;
+    title?: string;
+    gridProperties?: { rowCount?: number; columnCount?: number };
+  };
   protectedRanges?: Array<{ protectedRangeId?: number }>;
   bandedRanges?: Array<{ bandedRangeId?: number }>;
 }
@@ -55,7 +59,9 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
   for (const sheet of sheets) {
     for (const protectedRange of sheet.protectedRanges ?? []) {
       if (protectedRange.protectedRangeId !== undefined) {
-        requests.push({ deleteProtectedRange: { protectedRangeId: protectedRange.protectedRangeId } });
+        requests.push({
+          deleteProtectedRange: { protectedRangeId: protectedRange.protectedRangeId },
+        });
       }
     }
     for (const banded of sheet.bandedRanges ?? []) {
@@ -88,7 +94,13 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
       if (columnCount > 1) {
         requests.push({
           mergeCells: {
-            range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: columnCount },
+            range: {
+              sheetId,
+              startRowIndex: 0,
+              endRowIndex: 1,
+              startColumnIndex: 0,
+              endColumnIndex: columnCount,
+            },
             mergeType: 'MERGE_ROWS',
           },
         });
@@ -102,12 +114,23 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
       });
       requests.push({
         repeatCell: {
-          range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: columnCount },
+          range: {
+            sheetId,
+            startRowIndex: 0,
+            endRowIndex: 1,
+            startColumnIndex: 0,
+            endColumnIndex: columnCount,
+          },
           cell: {
             userEnteredFormat: {
               backgroundColor: color(CD.dark),
               verticalAlignment: 'MIDDLE',
-              textFormat: { bold: true, fontSize: TYPO.bannerTitle, foregroundColor: color(CD.white), fontFamily: FONT },
+              textFormat: {
+                bold: true,
+                fontSize: TYPO.bannerTitle,
+                foregroundColor: color(CD.white),
+                fontFamily: FONT,
+              },
             },
           },
           fields: 'userEnteredFormat(backgroundColor,verticalAlignment,textFormat)',
@@ -116,7 +139,13 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
       // Acento lima (único) en el valor de schema_version (B2).
       requests.push({
         repeatCell: {
-          range: { sheetId, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 1, endColumnIndex: 2 },
+          range: {
+            sheetId,
+            startRowIndex: 1,
+            endRowIndex: 2,
+            startColumnIndex: 1,
+            endColumnIndex: 2,
+          },
           cell: {
             userEnteredFormat: {
               backgroundColor: color(CD.accent),
@@ -159,7 +188,13 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
     }
     requests.push({
       repeatCell: {
-        range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: columnCount },
+        range: {
+          sheetId,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: columnCount,
+        },
         cell: {
           userEnteredFormat: {
             backgroundColor: color(CD.dark),
@@ -171,7 +206,13 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
     });
     requests.push({
       updateBorders: {
-        range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: columnCount },
+        range: {
+          sheetId,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: columnCount,
+        },
         bottom: { style: 'SOLID', color: color(CD.navy) },
       },
     });
@@ -180,7 +221,13 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
     if (header.length > 0) {
       requests.push({
         updateCells: {
-          range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: header.length },
+          range: {
+            sheetId,
+            startRowIndex: 0,
+            endRowIndex: 1,
+            startColumnIndex: 0,
+            endColumnIndex: header.length,
+          },
           rows: [
             {
               values: header.map((cell) => ({
@@ -211,7 +258,13 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
       // Ajuste de texto en el cuerpo de datos.
       requests.push({
         repeatCell: {
-          range: { sheetId, startRowIndex: 1, endRowIndex: rowCount, startColumnIndex: 0, endColumnIndex: columnCount },
+          range: {
+            sheetId,
+            startRowIndex: 1,
+            endRowIndex: rowCount,
+            startColumnIndex: 0,
+            endColumnIndex: columnCount,
+          },
           cell: { userEnteredFormat: { wrapStrategy: 'WRAP', verticalAlignment: 'TOP' } },
           fields: 'userEnteredFormat(wrapStrategy,verticalAlignment)',
         },
@@ -220,12 +273,23 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
       // Formato numérico por columna (SPEC-0012 §13): dirigido por datos. Si todas las celdas no vacías
       // del cuerpo de una columna son números, se aplica patrón entero o decimal.
       for (let col = 0; col < columnCount; col += 1) {
-        const values = tab.rows.slice(1).map((row) => row[col]).filter((value) => value !== '' && value !== undefined);
+        const values = tab.rows
+          .slice(1)
+          .map((row) => row[col])
+          .filter((value) => value !== '' && value !== undefined);
         if (values.length === 0 || !values.every((value) => typeof value === 'number')) continue;
-        const pattern = values.some((value) => !Number.isInteger(value as number)) ? '0.######' : '0';
+        const pattern = values.some((value) => !Number.isInteger(value as number))
+          ? '0.######'
+          : '0';
         requests.push({
           repeatCell: {
-            range: { sheetId, startRowIndex: 1, endRowIndex: rowCount, startColumnIndex: col, endColumnIndex: col + 1 },
+            range: {
+              sheetId,
+              startRowIndex: 1,
+              endRowIndex: rowCount,
+              startColumnIndex: col,
+              endColumnIndex: col + 1,
+            },
             cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern } } },
             fields: 'userEnteredFormat.numberFormat',
           },
@@ -239,9 +303,18 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
         if (values.length > 0) {
           requests.push({
             setDataValidation: {
-              range: { sheetId, startRowIndex: 1, endRowIndex: rowCount, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 },
+              range: {
+                sheetId,
+                startRowIndex: 1,
+                endRowIndex: rowCount,
+                startColumnIndex: statusCol,
+                endColumnIndex: statusCol + 1,
+              },
               rule: {
-                condition: { type: 'ONE_OF_LIST', values: values.map((value) => ({ userEnteredValue: value })) },
+                condition: {
+                  type: 'ONE_OF_LIST',
+                  values: values.map((value) => ({ userEnteredValue: value })),
+                },
                 showCustomUi: true,
                 strict: false,
               },
@@ -254,11 +327,20 @@ export function buildStyleRequests(sheets: SheetMeta[], tabs: SheetTab[]): Reque
             addConditionalFormatRule: {
               rule: {
                 ranges: [
-                  { sheetId, startRowIndex: 1, endRowIndex: rowCount, startColumnIndex: statusCol, endColumnIndex: statusCol + 1 },
+                  {
+                    sheetId,
+                    startRowIndex: 1,
+                    endRowIndex: rowCount,
+                    startColumnIndex: statusCol,
+                    endColumnIndex: statusCol + 1,
+                  },
                 ],
                 booleanRule: {
                   condition: { type: 'TEXT_EQ', values: [{ userEnteredValue: value }] },
-                  format: { backgroundColor: color(hex), textFormat: { foregroundColor: color(CD.navy) } },
+                  format: {
+                    backgroundColor: color(hex),
+                    textFormat: { foregroundColor: color(CD.navy) },
+                  },
                 },
               },
               index: 0,

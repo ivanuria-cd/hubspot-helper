@@ -6,13 +6,14 @@
  * SPEC-0004 §15) para detectar cambios sin actualizar.
  */
 import Store from 'electron-store';
-import type { FormChange, FormOriginLink, HubSpotForm } from '@shared/types/forms';
+import type { FormChange, FormEnvMapping, FormOriginLink, HubSpotForm } from '@shared/types/forms';
 import { createProjectRecord } from '../shared/project-record';
 
 export interface FormsState {
   forms: HubSpotForm[];
   links: FormOriginLink[];
   changes: FormChange[];
+  mappings: FormEnvMapping[];
 }
 
 export interface FormsDriveTimestamps {
@@ -32,7 +33,7 @@ interface FormsSchema {
   timestamps: Record<string, FormsDriveTimestamps>;
 }
 
-const EMPTY: FormsState = { forms: [], links: [], changes: [] };
+const EMPTY: FormsState = { forms: [], links: [], changes: [], mappings: [] };
 const EMPTY_TIMESTAMPS: FormsDriveTimestamps = { lastWrittenAt: null, lastChangedAt: null };
 
 export class ElectronFormsStore implements FormsStore {
@@ -52,6 +53,7 @@ export class ElectronFormsStore implements FormsStore {
       forms: stored?.forms ?? [],
       links: stored?.links ?? [],
       changes: stored?.changes ?? [],
+      mappings: stored?.mappings ?? [],
     };
   }
 

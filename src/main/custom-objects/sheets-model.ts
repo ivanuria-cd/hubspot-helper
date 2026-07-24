@@ -6,7 +6,8 @@
 import type { CustomObjectDefinition } from '@shared/types/custom-objects';
 
 export const CUSTOM_OBJECTS_FEATURE_KEY = 'custom-objects';
-export const CUSTOM_OBJECTS_SHEETS_SCHEMA_VERSION = 1;
+// v2: estado por entorno en «01_Objetos» (SPEC-0007 §34).
+export const CUSTOM_OBJECTS_SHEETS_SCHEMA_VERSION = 2;
 
 import type { CellValue, SheetTab } from '../shared/sheets';
 export type { CellValue, SheetTab };
@@ -39,16 +40,18 @@ export function buildCustomObjectsTabs(
         'Descripción',
         'objectTypeId sandbox',
         'objectTypeId production',
-        'Estado',
+        'Estado sandbox',
+        'Estado production',
       ],
       ...objects.map((object) => [
         object.name,
         object.labels.singular,
         object.labels.plural,
         object.description ?? '',
-        object.objectTypeId?.sandbox ?? '',
-        object.objectTypeId?.production ?? '',
-        object.status,
+        object.environments.sandbox.objectTypeId ?? '',
+        object.environments.production.objectTypeId ?? '',
+        object.environments.sandbox.status,
+        object.environments.production.status,
       ]),
     ],
   };

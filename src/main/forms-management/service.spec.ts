@@ -54,7 +54,7 @@ const entries: PropertyEntry[] = [
 
 function makeService(apiOverrides: Partial<FormsApi> = {}, seedForms: HubSpotForm[] = []) {
   const store = createMemoryFormsStore();
-  if (seedForms.length) store.set('p1', { forms: seedForms, links: [], changes: [] });
+  if (seedForms.length) store.set('p1', { forms: seedForms, links: [], changes: [], mappings: [] });
   let counter = 0;
   const api: FormsApi = {
     listForms: vi.fn(() => Promise.resolve([])),
@@ -71,6 +71,7 @@ function makeService(apiOverrides: Partial<FormsApi> = {}, seedForms: HubSpotFor
     subscriptionsApiFor: () => ({ listDefinitions: vi.fn(() => Promise.resolve([])) }),
     entriesFor: () => entries,
     originsFor: () => origins,
+    activeEnvironment: () => 'sandbox',
     newId: () => `id-${++counter}`,
     now: () => '2026-06-16T00:00:00Z',
   });
@@ -132,7 +133,13 @@ describe('FormService', () => {
         originIds: ['o1'],
         objectType: 'contacts',
         fields: [
-          { hubspotName: 'email', label: 'Email', fieldType: 'email', required: true, hidden: false },
+          {
+            hubspotName: 'email',
+            label: 'Email',
+            fieldType: 'email',
+            required: true,
+            hidden: false,
+          },
         ],
       },
     });
@@ -145,7 +152,11 @@ describe('FormService', () => {
     expect(result).toEqual({ success: true, formId: 'new-form' });
     const links = service.listLinks({ projectId: 'p1' });
     expect(links).toHaveLength(1);
-    expect(links[0]).toMatchObject({ formId: 'new-form', originIds: ['o1'], objectType: 'contacts' });
+    expect(links[0]).toMatchObject({
+      formId: 'new-form',
+      originIds: ['o1'],
+      objectType: 'contacts',
+    });
     const applied = service.listPendingChanges('p1').find((c) => c.id === change.id);
     expect(applied?.appliedToSandbox).toBe(true);
     expect(applied?.appliedToProduction).toBe(false);
@@ -238,7 +249,13 @@ describe('FormService', () => {
         originIds: [],
         objectType: 'contacts',
         fields: [
-          { hubspotName: 'email', label: 'Email', fieldType: 'email', required: false, hidden: false },
+          {
+            hubspotName: 'email',
+            label: 'Email',
+            fieldType: 'email',
+            required: false,
+            hidden: false,
+          },
         ],
       },
     });
@@ -249,7 +266,13 @@ describe('FormService', () => {
         name: 'Aficiones v2',
         fields: [
           { name: 'email', label: 'Correo', fieldType: 'email', required: true, hidden: false },
-          { name: 'firstname', label: 'Nombre', fieldType: 'single_line_text', required: false, hidden: false },
+          {
+            name: 'firstname',
+            label: 'Nombre',
+            fieldType: 'single_line_text',
+            required: false,
+            hidden: false,
+          },
         ],
       },
       originIds: ['o1'],
@@ -375,6 +398,7 @@ describe('FormService', () => {
         links: [
           { id: 'l1', formId: 'f1', originIds: ['o1'], objectType: 'contacts', createdAt: '' },
         ],
+        mappings: [],
       },
     );
     expect(service.listForms({ projectId: 'p1' })).toHaveLength(1);
@@ -382,5 +406,75 @@ describe('FormService', () => {
     const meta = service.getDriveMeta({ projectId: 'p1' });
     expect(meta.lastWrittenAt).toBe('2026-06-16T00:00:00Z');
     expect(meta.lastChangedAt).toBe(meta.lastWrittenAt);
+  });
+
+  it('§41: create puebla los ids por entorno en el diccionario', async () => {
+    const { service } = makeService({
+      createForm: vi.fn((_payload: unknown, environment: 'sandbox' | 'production') =>
+        Promise.resolve({ status: 201, data: { id: environment === 'sandbox' ? 'sb-1' : 'pr-1' } }),
+      ),
+    });
+    const change = service.createDefinition({
+      projectId: 'p1',
+      definition: {
+        name: 'Newsletter',
+        originIds: ['o1'],
+        objectType: 'contacts',
+        fields: [
+          {
+            hubspotName: 'email',
+            label: 'Email',
+            fieldType: 'email',
+            required: true,
+            hidden: false,
+          },
+        ],
+      },
+    });
+    await service.applyChange({ projectId: 'p1', changeId: change.id, environment: 'sandbox' });
+    await service.applyChange({ projectId: 'p1', changeId: change.id, environment: 'production' });
+    const mapping = service.listMappings('p1').find((m) => m.key === change.localFormId);
+    expect(mapping?.ids).toEqual({ sandbox: 'sb-1', production: 'pr-1' });
+  });
+
+  it('§41: update en un entorno sin id en el diccionario da error claro', async () => {
+    const { service } = makeService({}, [form('f1', ['email'])]);
+    const change = service.updateDefinition({
+      projectId: 'p1',
+      formId: 'f1',
+      edits: { name: 'Nuevo' },
+    });
+    const result = await service.applyChange({
+      projectId: 'p1',
+      changeId: change.id,
+      environment: 'production',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('production');
+  });
+
+  it('§41: update aplica sobre el id del entorno destino del diccionario', async () => {
+    const patchForm = vi.fn(() => Promise.resolve({ status: 200, data: {} }));
+    const { service } = makeService({ patchForm }, [form('f1', ['email'])]);
+    service.applyDriveState(
+      { projectId: 'p1' },
+      {
+        forms: [form('f1', ['email'])],
+        links: [],
+        mappings: [{ key: 'k1', name: 'Form f1', ids: { sandbox: 'f1', production: 'f1-prod' } }],
+      },
+    );
+    const change = service.updateDefinition({
+      projectId: 'p1',
+      formId: 'f1',
+      edits: { name: 'Nuevo' },
+    });
+    const result = await service.applyChange({
+      projectId: 'p1',
+      changeId: change.id,
+      environment: 'production',
+    });
+    expect(result.success).toBe(true);
+    expect(patchForm).toHaveBeenCalledWith('f1-prod', expect.anything(), 'production');
   });
 });

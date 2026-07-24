@@ -79,7 +79,9 @@ export function MainLayout(): JSX.Element | null {
         }
         if (errors.length > 0) {
           notify({
-            message: t('drive.refresh.error', { names: errors.map((item) => item.name).join(', ') }),
+            message: t('drive.refresh.error', {
+              names: errors.map((item) => item.name).join(', '),
+            }),
             severity: 'error',
           });
         }

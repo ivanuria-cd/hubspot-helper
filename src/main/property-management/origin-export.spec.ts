@@ -37,7 +37,11 @@ const entry: PropertyEntry = {
 
 describe('buildOriginExport', () => {
   it('exporta solo las fuentes del origen, con su definición genérica', () => {
-    const result = buildOriginExport({ origin, entries: [entry], now: () => '2026-06-11T10:00:00.000Z' });
+    const result = buildOriginExport({
+      origin,
+      entries: [entry],
+      now: () => '2026-06-11T10:00:00.000Z',
+    });
     expect(result.schema_version).toBe(2);
     expect(result.origin).toEqual({ id: 'o1', name: 'Salesforce Q1', type: 'migration' });
     expect(result.properties).toHaveLength(1);

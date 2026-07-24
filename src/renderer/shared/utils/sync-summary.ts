@@ -5,6 +5,8 @@
  */
 export function syncSummaryVars(result: object): Record<string, number> {
   return Object.fromEntries(
-    Object.entries(result).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
+    Object.entries(result).filter(
+      (entry): entry is [string, number] => typeof entry[1] === 'number',
+    ),
   );
 }

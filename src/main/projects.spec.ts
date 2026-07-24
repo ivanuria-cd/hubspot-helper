@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Project } from '@shared/types/project';
-import {
-  createProjectsService,
-  PROJECT_NAME_MAX_LENGTH,
-  type ProjectsStorage,
-} from './projects';
+import { createProjectsService, PROJECT_NAME_MAX_LENGTH, type ProjectsStorage } from './projects';
 
 vi.mock('electron-store', () => ({
   default: class {

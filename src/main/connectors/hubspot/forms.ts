@@ -4,12 +4,7 @@
  * Path base: `/marketing/v3/forms`. Se apoya en el `request()` genérico del conector (SPEC-0003).
  * La importación legacy (v2, solo lectura) usa `/forms/v2/forms` como fallback opcional.
  */
-import type {
-  FormField,
-  FormFieldGroup,
-  HubSpotForm,
-  HubSpotFormType,
-} from '@shared/types/forms';
+import type { FormField, FormFieldGroup, HubSpotForm, HubSpotFormType } from '@shared/types/forms';
 import type { HubSpotEnvironment, HubSpotResponse } from '@shared/types/hubspot';
 import type { HubSpotRequester } from './properties';
 

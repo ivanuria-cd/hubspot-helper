@@ -17,7 +17,8 @@
     "openProject": "Abrir projeto {{name}}",
     "deleteProject": "Eliminar projeto {{name}}",
     "importProject": "Importar projeto",
-    "exportProject": "Exportar projeto {{name}}"
+    "exportProject": "Exportar projeto {{name}}",
+    "version": "v{{version}}"
   },
   "projectFile": {
     "exportSuccess": "Projeto exportado para {{path}}",
@@ -652,7 +653,10 @@
       "confirmArchive": "Confirmar arquivamento",
       "archiveWarning": "Arquivar requer eliminar antes os registos e propriedades do objeto no HubSpot.",
       "deleteDraft": "Eliminar rascunho",
-      "close": "Fechar"
+      "close": "Fechar",
+      "environments": "Estado por ambiente",
+      "sandbox": "Sandbox",
+      "production": "Produção"
     },
     "wizard": {
       "title": "Criar objeto custom",
@@ -701,7 +705,12 @@
     "deleteDraftTitle": "Eliminar rascunho",
     "deleteDraftBody": "O rascunho do objeto será eliminado. Esta ação não pode ser desfeita. Continuar?",
     "syncToastDone": "Sincronização concluída.",
-    "syncToastError": "Não foi possível sincronizar: {{error}}"
+    "syncToastError": "Não foi possível sincronizar: {{error}}",
+    "envStatus": {
+      "absent": "não existe",
+      "created": "criado",
+      "divergent": "diverge"
+    }
   },
   "forms": {
     "title": "CRM / Formulários",

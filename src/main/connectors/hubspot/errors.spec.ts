@@ -17,14 +17,16 @@ describe('hubspotErrorMessage compartida (SPEC-0003 §19)', () => {
   it('usa el sujeto en el conflicto 409 / OBJECT_ALREADY_EXISTS', () => {
     expect(hubspotErrorMessage(err(409), 'La propiedad')).toContain('La propiedad ya existe');
     expect(
-      hubspotErrorMessage({ response: { data: { category: 'OBJECT_ALREADY_EXISTS', message: 'm' } } }),
+      hubspotErrorMessage({
+        response: { data: { category: 'OBJECT_ALREADY_EXISTS', message: 'm' } },
+      }),
     ).toContain('El recurso ya existe');
   });
 
   it('sin status conocido devuelve el detalle del body o el message', () => {
-    expect(hubspotErrorMessage({ response: { data: { errors: [{ message: 'a' }, { message: 'b' }] } } })).toBe(
-      'a; b',
-    );
+    expect(
+      hubspotErrorMessage({ response: { data: { errors: [{ message: 'a' }, { message: 'b' }] } } }),
+    ).toBe('a; b');
     expect(hubspotErrorMessage(new Error('boom'))).toBe('boom');
     expect(hubspotErrorMessage({})).toBe('Error en HubSpot');
   });

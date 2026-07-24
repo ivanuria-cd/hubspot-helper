@@ -195,6 +195,7 @@ export function buildCreateFormChange(
   );
   return {
     id: deps.newId(),
+    localFormId: deps.newId(), // clave de la entrada del diccionario de correspondencia (§41)
     operation: 'create_form',
     summary: `Crear formulario «${normalized.name}» (${normalized.fields.length} campos)`,
     payload,
@@ -323,10 +324,16 @@ export function applyEditsToFormPayload(
 
   if (edits.name !== undefined) payload.name = edits.name.trim();
   if (edits.configuration) {
-    payload.configuration = { ...((payload.configuration as Record<string, unknown>) ?? {}), ...edits.configuration };
+    payload.configuration = {
+      ...((payload.configuration as Record<string, unknown>) ?? {}),
+      ...edits.configuration,
+    };
   }
   if (edits.displayOptions) {
-    payload.displayOptions = { ...((payload.displayOptions as Record<string, unknown>) ?? {}), ...edits.displayOptions };
+    payload.displayOptions = {
+      ...((payload.displayOptions as Record<string, unknown>) ?? {}),
+      ...edits.displayOptions,
+    };
   }
   if (edits.legalConsentOptions) payload.legalConsentOptions = edits.legalConsentOptions;
   return payload;
@@ -348,7 +355,9 @@ export function buildUpdateFormChange(
   if (!base.fieldGroups && !edits.fields && !edits.fieldGroups) {
     const defaultObjectTypeId = objectTypeToId(form.objectTypes[0] ?? 'contacts');
     base.fieldGroups = fieldGroupsFrom(
-      form.fieldGroups.flatMap((group) => group.fields).map((f) => editFieldToPayload(f, defaultObjectTypeId)),
+      form.fieldGroups
+        .flatMap((group) => group.fields)
+        .map((f) => editFieldToPayload(f, defaultObjectTypeId)),
     );
   }
   if (!base.name) base.name = form.name;
@@ -396,7 +405,10 @@ export function mergeConsentTemplate(lco: Lco, template: Lco | null): Lco {
   if (typeof merged.privacyText !== 'string' || !merged.privacyText) {
     if (typeof template.privacyText === 'string') merged.privacyText = template.privacyText;
   }
-  if (!nonEmptyArray(merged.communicationsCheckboxes) && nonEmptyArray(template.communicationsCheckboxes)) {
+  if (
+    !nonEmptyArray(merged.communicationsCheckboxes) &&
+    nonEmptyArray(template.communicationsCheckboxes)
+  ) {
     merged.communicationsCheckboxes = template.communicationsCheckboxes;
   }
   for (const key of [

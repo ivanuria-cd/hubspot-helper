@@ -8,7 +8,13 @@ interface BusyButtonProps extends ButtonProps {
  * Botón con estado «ocupado» accesible (SPEC-0002 §17): mientras `busy` queda deshabilitado,
  * muestra un spinner y marca `aria-busy`, conservando su nombre accesible (texto/aria-label).
  */
-export function BusyButton({ busy = false, disabled, startIcon, children, ...rest }: BusyButtonProps): JSX.Element {
+export function BusyButton({
+  busy = false,
+  disabled,
+  startIcon,
+  children,
+  ...rest
+}: BusyButtonProps): JSX.Element {
   return (
     <Button
       {...rest}

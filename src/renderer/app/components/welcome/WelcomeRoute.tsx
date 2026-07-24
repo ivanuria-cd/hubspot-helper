@@ -8,7 +8,10 @@ import { useProjects } from '@renderer/app/hooks/use-projects';
 import { WelcomeScreen } from './WelcomeScreen';
 import { ImportProjectDialog } from './ImportProjectDialog';
 
-const COMBINING_MARKS = new RegExp(String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f), 'g');
+const COMBINING_MARKS = new RegExp(
+  String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f),
+  'g',
+);
 
 function defaultFileName(name: string): string {
   const slug = name
@@ -70,7 +73,10 @@ export function WelcomeRoute(): JSX.Element {
       const project = await window.api.importProjectApply({ filePath: importPath, strategy });
       await refresh();
       closeImport();
-      notify({ message: t('projectFile.importSuccess', { name: project.name }), severity: 'success' });
+      notify({
+        message: t('projectFile.importSuccess', { name: project.name }),
+        severity: 'success',
+      });
       navigate(`/project/${project.id}`);
     } catch {
       notify({ message: t('projectFile.importError'), severity: 'error' });

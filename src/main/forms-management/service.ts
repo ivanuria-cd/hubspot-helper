@@ -12,6 +12,7 @@ import type {
   FormCoverageReport,
   FormCreateDefinitionInput,
   FormDiscardChangeInput,
+  FormEnvMapping,
   FormGetInput,
   FormLinkDeleteInput,
   FormLinksListInput,
@@ -27,6 +28,7 @@ import type {
 } from '@shared/types/forms';
 import type { DataOrigin, PropertyEntry } from '@shared/types/properties';
 import type { SubscriptionType } from '@shared/types/forms';
+import type { HubSpotEnvironment } from '@shared/types/hubspot';
 import type { FormsApi } from '../connectors/hubspot/forms';
 import { hubspotErrorMessage as sharedHubspotErrorMessage } from '../connectors/hubspot/errors';
 import type { SubscriptionsApi } from '../connectors/hubspot/subscriptions';
@@ -53,6 +55,7 @@ export interface FormServiceDeps {
   subscriptionsApiFor: (projectId: string) => SubscriptionsApi;
   entriesFor: (projectId: string) => PropertyEntry[];
   originsFor: (projectId: string) => DataOrigin[];
+  activeEnvironment: (projectId: string) => HubSpotEnvironment;
   newId: () => string;
   now: () => string;
 }
@@ -74,6 +77,59 @@ export function createFormService(deps: FormServiceDeps) {
     deps.store,
     isoNow,
   );
+
+  /** Localiza (o crea) la entrada del diccionario para un form del inventario en el entorno activo (§41). */
+  function ensureMappingForForm(
+    mappings: FormEnvMapping[],
+    form: HubSpotForm,
+    env: HubSpotEnvironment,
+  ): { mappings: FormEnvMapping[]; key: string } {
+    const existing = mappings.find((m) => m.ids[env] === form.id);
+    if (existing) return { mappings, key: existing.key };
+    const entry: FormEnvMapping = { key: deps.newId(), name: form.name, ids: { [env]: form.id } };
+    return { mappings: [...mappings, entry], key: entry.key };
+  }
+
+  /** Id del formulario en el entorno destino, del diccionario (o el `formId` legacy del cambio, §41). */
+  function resolveFormId(
+    mappings: FormEnvMapping[],
+    change: FormChange,
+    env: HubSpotEnvironment,
+  ): string | undefined {
+    // Con localFormId (cambio del diccionario), el id SOLO sale del diccionario para ESE entorno;
+    // no se cae al `formId` (que es el del entorno activo y reintroduciría el bug §41). Sin
+    // localFormId (cambio legacy anterior al diccionario) se usa el `formId`.
+    if (change.localFormId) {
+      return mappings.find((m) => m.key === change.localFormId)?.ids[env];
+    }
+    return change.formId;
+  }
+
+  /** Registra el id devuelto por HubSpot en la entrada del diccionario del cambio, para ese entorno (§41). */
+  function upsertMappingId(
+    mappings: FormEnvMapping[],
+    change: FormChange,
+    env: HubSpotEnvironment,
+    id: string,
+  ): FormEnvMapping[] {
+    const name = ((change.payload as { name?: string })?.name ?? '').toString();
+    const key = change.localFormId;
+    if (key) {
+      const idx = mappings.findIndex((m) => m.key === key);
+      if (idx >= 0) {
+        const entry = mappings[idx]!;
+        return mappings.map((m, i) =>
+          i === idx ? { ...entry, ids: { ...entry.ids, [env]: id } } : m,
+        );
+      }
+      return [...mappings, { key, name, ids: { [env]: id } }];
+    }
+    return [...mappings, { key: deps.newId(), name, ids: { [env]: id } }];
+  }
+
+  function listMappings(projectId: string): FormEnvMapping[] {
+    return deps.store.get(projectId).mappings;
+  }
 
   function listForms(input: FormsListInput): HubSpotForm[] {
     return deps.store.get(input.projectId).forms;
@@ -186,8 +242,16 @@ export function createFormService(deps: FormServiceDeps) {
     const state = deps.store.get(input.projectId);
     const form = state.forms.find((f) => f.id === input.formId);
     if (!form) throw new Error('Formulario no encontrado');
-    const change = buildUpdateFormChange(form, input.edits ?? {}, changeFactory());
-    deps.store.set(input.projectId, { ...state, changes: [...state.changes, change] });
+    const { mappings, key } = ensureMappingForForm(
+      state.mappings,
+      form,
+      deps.activeEnvironment(input.projectId),
+    );
+    const change: FormChange = {
+      ...buildUpdateFormChange(form, input.edits ?? {}, changeFactory()),
+      localFormId: key,
+    };
+    deps.store.set(input.projectId, { ...state, mappings, changes: [...state.changes, change] });
     markChanged(input.projectId);
     return change;
   }
@@ -239,13 +303,16 @@ export function createFormService(deps: FormServiceDeps) {
     if (!link) throw new Error('El formulario no está asociado a ese origen');
     const entries = deps.entriesFor(input.projectId);
     const report = buildCoverageReport(form, entries, input.originId, link.objectType);
-    const change = buildAddFieldsChange(
+    const { mappings, key } = ensureMappingForForm(
+      state.mappings,
       form,
-      link.objectType,
-      missingItems(report),
-      changeFactory(),
+      deps.activeEnvironment(input.projectId),
     );
-    deps.store.set(input.projectId, { ...state, changes: [...state.changes, change] });
+    const change: FormChange = {
+      ...buildAddFieldsChange(form, link.objectType, missingItems(report), changeFactory()),
+      localFormId: key,
+    };
+    deps.store.set(input.projectId, { ...state, mappings, changes: [...state.changes, change] });
     markChanged(input.projectId);
     return change;
   }
@@ -284,6 +351,7 @@ export function createFormService(deps: FormServiceDeps) {
     const change = state.changes.find((c) => c.id === input.changeId);
     if (!change) return { success: false, error: 'Cambio no encontrado' };
 
+    const env = input.environment;
     const api = deps.formsApiFor(input.projectId);
     let resultFormId = change.formId;
     let newLink: FormOriginLink | undefined;
@@ -297,7 +365,7 @@ export function createFormService(deps: FormServiceDeps) {
         if ('error' in ready) return { success: false, error: ready.error };
         const response = await api.createForm(
           enforceGroupSize(ensureRequiredFormFields(ready.payload, deps.now())),
-          input.environment,
+          env,
         );
         const data = response.data as { id?: string };
         resultFormId = data.id ?? resultFormId;
@@ -311,8 +379,15 @@ export function createFormService(deps: FormServiceDeps) {
           };
         }
       } else {
-        if (!change.formId)
-          return { success: false, error: 'El cambio no referencia un formulario' };
+        // update_form / add_fields: el id del formulario en el entorno DESTINO sale del diccionario (§41).
+        const targetId = resolveFormId(state.mappings, change, env);
+        if (!targetId) {
+          return {
+            success: false,
+            error: `El formulario aún no existe en ${env}; aplica antes su creación en ese entorno.`,
+          };
+        }
+        resultFormId = targetId;
         let payload = change.payload as Record<string, unknown>;
         if (change.operation === 'update_form') {
           const ready = await consentReadyPayload(input.projectId, payload);
@@ -320,21 +395,27 @@ export function createFormService(deps: FormServiceDeps) {
           payload = ready.payload;
         }
         await api.patchForm(
-          change.formId,
+          targetId,
           enforceGroupSize(ensureRequiredFormFields(payload, deps.now())),
-          input.environment,
+          env,
         );
       }
     } catch (error) {
       return { success: false, error: hubspotErrorMessage(error) };
     }
 
-    const applied = markApplied({ ...change, formId: resultFormId }, input.environment);
+    const applied = markApplied({ ...change, formId: resultFormId }, env);
+    // SPEC-0006 §47: relectura del store tras los await de red.
     const fresh = deps.store.get(input.projectId);
+    const mappings =
+      change.operation === 'create_form' && resultFormId
+        ? upsertMappingId(fresh.mappings, change, env, resultFormId)
+        : fresh.mappings;
     deps.store.set(input.projectId, {
       ...fresh,
       changes: fresh.changes.map((c) => (c.id === change.id ? applied : c)),
       links: newLink ? [...fresh.links, newLink] : fresh.links,
+      mappings,
     });
     markChanged(input.projectId);
     return { success: true, formId: resultFormId };
@@ -352,7 +433,12 @@ export function createFormService(deps: FormServiceDeps) {
 
   function applyDriveState(input: { projectId: string }, state: FormsDriveState): void {
     const current = deps.store.get(input.projectId);
-    deps.store.set(input.projectId, { ...current, forms: state.forms, links: state.links });
+    deps.store.set(input.projectId, {
+      ...current,
+      forms: state.forms,
+      links: state.links,
+      mappings: state.mappings ?? [],
+    });
     touchWritten(input.projectId);
   }
 
@@ -369,6 +455,7 @@ export function createFormService(deps: FormServiceDeps) {
     updatePendingChange,
     addMissingFields,
     listPendingChanges,
+    listMappings,
     listSubscriptionTypes,
     applyChange,
     discardChange,

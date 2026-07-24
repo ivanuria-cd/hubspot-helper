@@ -22,13 +22,18 @@ export function hubspotErrorMessage(error: unknown, subject = 'El recurso'): str
   const data = e?.response?.data;
   const base =
     data?.message ||
-    (data?.errors ?? []).map((x) => x.message).filter(Boolean).join('; ') ||
+    (data?.errors ?? [])
+      .map((x) => x.message)
+      .filter(Boolean)
+      .join('; ') ||
     e?.message ||
     'Error en HubSpot';
-  if (status === 401) return `Token de HubSpot no válido o caducado: revisa el PAT del entorno. (${base})`;
+  if (status === 401)
+    return `Token de HubSpot no válido o caducado: revisa el PAT del entorno. (${base})`;
   if (status === 403)
     return `Permisos insuficientes: al token le faltan scopes para esta operación. (${base})`;
-  if (status === 429) return `Límite de peticiones de HubSpot alcanzado; reintenta en unos segundos. (${base})`;
+  if (status === 429)
+    return `Límite de peticiones de HubSpot alcanzado; reintenta en unos segundos. (${base})`;
   if (status === 409 || data?.category === 'OBJECT_ALREADY_EXISTS')
     return `${subject} ya existe en el entorno destino. (${base})`;
   if (status === 400) return `HubSpot rechazó la petición (datos inválidos): ${base}`;

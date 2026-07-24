@@ -38,10 +38,21 @@ const entries: PropertyEntry[] = [
     name: 'Activo',
     hubspotProperty: {
       mode: 'new',
-      definition: { hubspotName: 'is_active', label: 'Activo', type: 'bool', fieldType: 'booleancheckbox', groupName: 'x' },
+      definition: {
+        hubspotName: 'is_active',
+        label: 'Activo',
+        type: 'bool',
+        fieldType: 'booleancheckbox',
+        groupName: 'x',
+      },
     },
     sources: [
-      { id: 's2', originId: 'o1', sourceField: 'Active__c', definition: { kind: 'boolean', boolean: { truthy: '1', falsy: '0' } } },
+      {
+        id: 's2',
+        originId: 'o1',
+        sourceField: 'Active__c',
+        definition: { kind: 'boolean', boolean: { truthy: '1', falsy: '0' } },
+      },
     ],
     hubspotStatus: 'missing',
   },
@@ -62,26 +73,69 @@ describe('buildPropertyMapTabs', () => {
   });
 
   it('la hoja de Entradas del objeto refleja destino, ¿nueva?, tipo y estado', () => {
-    const entradas = buildPropertyMapTabs(entries, origins).find((t) => t.title === '03_contacts_Campos');
+    const entradas = buildPropertyMapTabs(entries, origins).find(
+      (t) => t.title === '03_contacts_Campos',
+    );
     expect(entradas?.rows[0]).toContain('Propiedad HubSpot');
-    expect(entradas?.rows[1]).toEqual(['e1', 'contacts', 'Grado', 'degree', 'No', '', 'exists', 1, 0]);
-    expect(entradas?.rows[2]).toEqual(['e2', 'contacts', 'Activo', 'is_active', 'Sí', 'bool', 'missing', 1, 0]);
+    expect(entradas?.rows[1]).toEqual([
+      'e1',
+      'contacts',
+      'Grado',
+      'degree',
+      'No',
+      '',
+      'exists',
+      1,
+      0,
+    ]);
+    expect(entradas?.rows[2]).toEqual([
+      'e2',
+      'contacts',
+      'Activo',
+      'is_active',
+      'Sí',
+      'bool',
+      'missing',
+      1,
+      0,
+    ]);
   });
 
   it('la hoja de Fuentes resuelve el nombre del origen y el formato booleano', () => {
-    const fuentes = buildPropertyMapTabs(entries, origins).find((t) => t.title === '03_contacts_Fuentes');
+    const fuentes = buildPropertyMapTabs(entries, origins).find(
+      (t) => t.title === '03_contacts_Fuentes',
+    );
     const boolRow = fuentes?.rows.find((row) => row[0] === 's2');
-    expect(boolRow).toEqual(['s2', 'Activo', 'contacts', 'Salesforce', 'Active__c', 'boolean', '1/0', '']);
+    expect(boolRow).toEqual([
+      's2',
+      'Activo',
+      'contacts',
+      'Salesforce',
+      'Active__c',
+      'boolean',
+      '1/0',
+      '',
+    ]);
   });
 
   it('la hoja de Opciones vuelca el mapeo enum por opción', () => {
-    const opciones = buildPropertyMapTabs(entries, origins).find((t) => t.title === '03_contacts_Opciones');
-    expect(opciones?.rows[0]).toEqual(['Entrada', 'Origen', 'Valor origen', 'Etiqueta origen', 'Valor HubSpot']);
+    const opciones = buildPropertyMapTabs(entries, origins).find(
+      (t) => t.title === '03_contacts_Opciones',
+    );
+    expect(opciones?.rows[0]).toEqual([
+      'Entrada',
+      'Origen',
+      'Valor origen',
+      'Etiqueta origen',
+      'Valor HubSpot',
+    ]);
     expect(opciones?.rows[1]).toEqual(['Grado', 'Salesforce', 'bach', 'Bachelor', 'bachelor']);
   });
 
   it('la hoja Definicion vuelca la definición completa de la propiedad destino', () => {
-    const def = buildPropertyMapTabs(entries, origins).find((t) => t.title === '03_contacts_Definicion');
+    const def = buildPropertyMapTabs(entries, origins).find(
+      (t) => t.title === '03_contacts_Definicion',
+    );
     expect(def?.rows[0]).toEqual([
       'ID',
       'Nombre',
@@ -149,14 +203,30 @@ describe('buildPropertyMapTabs', () => {
     };
     const tabs = buildPropertyMapTabs([enumEntry], origins);
     const defOpc = tabs.find((t) => t.title === '03_contacts_DefOpciones');
-    expect(defOpc?.rows[0]).toEqual(['ID', 'Nombre', 'Propiedad HubSpot', 'Valor', 'Etiqueta', 'Orden', 'Oculta']);
+    expect(defOpc?.rows[0]).toEqual([
+      'ID',
+      'Nombre',
+      'Propiedad HubSpot',
+      'Valor',
+      'Etiqueta',
+      'Orden',
+      'Oculta',
+    ]);
     expect(defOpc?.rows[1]).toEqual(['e4', 'Nivel', 'level', 'high', 'Alto', 0, false]);
   });
 
   it('01_Indice resume recuentos y hojas por objeto', () => {
     const indice = buildPropertyMapTabs(entries, origins)[1];
     expect(indice.title).toBe('01_Indice');
-    expect(indice.rows[0]).toEqual(['Objeto', 'Campos', 'Definicion', 'Fuentes', 'Opciones', 'DefOpciones', 'Hojas']);
+    expect(indice.rows[0]).toEqual([
+      'Objeto',
+      'Campos',
+      'Definicion',
+      'Fuentes',
+      'Opciones',
+      'DefOpciones',
+      'Hojas',
+    ]);
     expect(indice.rows[1]).toEqual([
       'contacts',
       2,
@@ -176,7 +246,9 @@ describe('buildPropertyMapTabs', () => {
         objectType: 'companies',
         name: 'Sector',
         hubspotProperty: { mode: 'existing', hubspotName: 'industry' },
-        sources: [{ id: 's3', originId: 'o1', sourceField: 'Industry', definition: { kind: 'text' } }],
+        sources: [
+          { id: 's3', originId: 'o1', sourceField: 'Industry', definition: { kind: 'text' } },
+        ],
         hubspotStatus: 'exists',
       },
     ];
@@ -202,7 +274,9 @@ describe('buildPropertyMapTabs', () => {
         objectType: 'tickets',
         name: 'Asunto',
         hubspotProperty: { mode: 'existing', hubspotName: 'subject' },
-        sources: [{ id: 's9', originId: 'o1', sourceField: 'Subject', definition: { kind: 'text' } }],
+        sources: [
+          { id: 's9', originId: 'o1', sourceField: 'Subject', definition: { kind: 'text' } },
+        ],
         hubspotStatus: 'exists',
       },
     ];
@@ -222,13 +296,17 @@ describe('buildPropertyMapTabs', () => {
         hubspotStatus: 'exists',
       },
     ];
-    const title = buildPropertyMapTabs(weird, origins).find((t) => t.title.endsWith('_Campos'))?.title;
+    const title = buildPropertyMapTabs(weird, origins).find((t) =>
+      t.title.endsWith('_Campos'),
+    )?.title;
     expect(title).toBe('03_p2p deal_Campos');
   });
 
   it('refleja erratas en claves sin corregirlas', () => {
     const withTypo: PropertyEntry[] = [{ ...entries[0], name: 'Graod' }];
-    const entradas = buildPropertyMapTabs(withTypo, origins).find((t) => t.title === '03_contacts_Campos');
+    const entradas = buildPropertyMapTabs(withTypo, origins).find(
+      (t) => t.title === '03_contacts_Campos',
+    );
     expect(entradas?.rows[1][2]).toBe('Graod');
   });
 });

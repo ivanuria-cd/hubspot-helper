@@ -41,6 +41,7 @@ const sample: FormsDriveState = {
       createdAt: '2026-06-16T00:00:00.000Z',
     },
   ],
+  mappings: [{ key: 'k1', name: 'Newsletter', ids: { sandbox: 'f1s', production: 'f1' } }],
 };
 
 describe('drive-state (formularios)', () => {
@@ -49,6 +50,13 @@ describe('drive-state (formularios)', () => {
     const { schemaVersion, ...state } = parsed;
     expect(schemaVersion).toBe(FORMS_STATE_SCHEMA_VERSION);
     expect(state).toEqual(sample);
+  });
+
+  it('migra un documento v1 (sin mappings) inicializándolos vacíos', () => {
+    const v1 = JSON.stringify({ schema_version: 1, forms: [], links: [] });
+    const parsed = parseFormsState(v1);
+    expect(parsed.mappings).toEqual([]);
+    expect(parsed.schemaVersion).toBe(1);
   });
 
   it('lanza si schema_version es mayor que el soportado', () => {

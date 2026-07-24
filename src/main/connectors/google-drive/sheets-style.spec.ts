@@ -5,7 +5,13 @@ import type { SheetTab } from './sheets-client';
 
 const tabs: SheetTab[] = [
   { title: '00_Portada', rows: [['RevOps Assistant'], ['schema_version', 2]] },
-  { title: '02_Entradas', rows: [['ID', 'Nombre'], ['e1', 'Grado']] },
+  {
+    title: '02_Entradas',
+    rows: [
+      ['ID', 'Nombre'],
+      ['e1', 'Grado'],
+    ],
+  },
 ];
 
 const navy = () => hexToRgb(CD.navy);
@@ -21,7 +27,8 @@ describe('buildStyleRequests', () => {
     const protections = reqs.filter((r) => 'addProtectedRange' in r);
     expect(protections).toHaveLength(2);
     protections.forEach((p) => {
-      const pr = (p as { addProtectedRange: { protectedRange: { warningOnly: boolean } } }).addProtectedRange;
+      const pr = (p as { addProtectedRange: { protectedRange: { warningOnly: boolean } } })
+        .addProtectedRange;
       expect(pr.protectedRange.warningOnly).toBe(false);
     });
   });
@@ -29,7 +36,11 @@ describe('buildStyleRequests', () => {
   it('cabecera de marca (fondo dark + texto blanco) + borde + congelado fila/columna', () => {
     const reqs = buildStyleRequests(freshMeta, tabs);
     const props = reqs.find((r) => 'updateSheetProperties' in r) as
-      | { updateSheetProperties: { properties: { gridProperties: { frozenRowCount: number; frozenColumnCount: number } } } }
+      | {
+          updateSheetProperties: {
+            properties: { gridProperties: { frozenRowCount: number; frozenColumnCount: number } };
+          };
+        }
       | undefined;
     expect(props?.updateSheetProperties.properties.gridProperties.frozenRowCount).toBe(1);
     expect(props?.updateSheetProperties.properties.gridProperties.frozenColumnCount).toBe(1);
@@ -38,15 +49,22 @@ describe('buildStyleRequests', () => {
       (r) =>
         'repeatCell' in r &&
         JSON.stringify(
-          (r as { repeatCell: { cell: { userEnteredFormat?: { backgroundColor?: unknown } } } }).repeatCell.cell
-            .userEnteredFormat?.backgroundColor,
+          (r as { repeatCell: { cell: { userEnteredFormat?: { backgroundColor?: unknown } } } })
+            .repeatCell.cell.userEnteredFormat?.backgroundColor,
         ) === JSON.stringify(hexToRgb(CD.dark)) &&
-        (r as { repeatCell: { cell: { userEnteredFormat?: { textFormat?: { foregroundColor?: unknown } } } } }).repeatCell
-          .cell.userEnteredFormat?.textFormat?.foregroundColor !== undefined,
+        (
+          r as {
+            repeatCell: {
+              cell: { userEnteredFormat?: { textFormat?: { foregroundColor?: unknown } } };
+            };
+          }
+        ).repeatCell.cell.userEnteredFormat?.textFormat?.foregroundColor !== undefined,
     );
     expect(header).toBeTruthy();
 
-    const border = reqs.find((r) => 'updateBorders' in r) as { updateBorders: { bottom: { color: unknown } } } | undefined;
+    const border = reqs.find((r) => 'updateBorders' in r) as
+      | { updateBorders: { bottom: { color: unknown } } }
+      | undefined;
     expect(border?.updateBorders.bottom.color).toEqual(navy());
     expect(reqs.find((r) => 'addBanding' in r)).toBeTruthy();
   });
@@ -68,8 +86,8 @@ describe('buildStyleRequests', () => {
     const hidden = reqs.filter(
       (r) =>
         'updateDimensionProperties' in r &&
-        (r as { updateDimensionProperties: { properties: { hiddenByUser?: boolean } } }).updateDimensionProperties
-          .properties.hiddenByUser === true,
+        (r as { updateDimensionProperties: { properties: { hiddenByUser?: boolean } } })
+          .updateDimensionProperties.properties.hiddenByUser === true,
     ) as Array<{ updateDimensionProperties: { range: { startIndex: number } } }>;
     expect(hidden.map((h) => h.updateDimensionProperties.range.startIndex).sort()).toEqual([0, 1]);
   });
@@ -90,8 +108,8 @@ describe('buildStyleRequests', () => {
     const hidden = reqs.filter(
       (r) =>
         'updateDimensionProperties' in r &&
-        (r as { updateDimensionProperties: { properties: { hiddenByUser?: boolean } } }).updateDimensionProperties
-          .properties.hiddenByUser === true,
+        (r as { updateDimensionProperties: { properties: { hiddenByUser?: boolean } } })
+          .updateDimensionProperties.properties.hiddenByUser === true,
     ) as Array<{ updateDimensionProperties: { range: { startIndex: number } } }>;
     expect(hidden.map((h) => h.updateDimensionProperties.range.startIndex)).toEqual([0]);
   });
@@ -109,11 +127,21 @@ describe('buildStyleRequests', () => {
     const numberFormats = reqs.filter(
       (r) =>
         'repeatCell' in r &&
-        (r as { repeatCell: { cell: { userEnteredFormat?: { numberFormat?: unknown } } } }).repeatCell.cell
-          .userEnteredFormat?.numberFormat !== undefined,
-    ) as Array<{ repeatCell: { range: { startColumnIndex: number }; cell: { userEnteredFormat: { numberFormat: { pattern: string } } } } }>;
+        (r as { repeatCell: { cell: { userEnteredFormat?: { numberFormat?: unknown } } } })
+          .repeatCell.cell.userEnteredFormat?.numberFormat !== undefined,
+    ) as Array<{
+      repeatCell: {
+        range: { startColumnIndex: number };
+        cell: { userEnteredFormat: { numberFormat: { pattern: string } } };
+      };
+    }>;
     // Columnas numéricas: índice 2 (enteros → '0') e índice 3 (decimal → '0.######'); ID/Nombre no.
-    const byCol = new Map(numberFormats.map((r) => [r.repeatCell.range.startColumnIndex, r.repeatCell.cell.userEnteredFormat.numberFormat.pattern]));
+    const byCol = new Map(
+      numberFormats.map((r) => [
+        r.repeatCell.range.startColumnIndex,
+        r.repeatCell.cell.userEnteredFormat.numberFormat.pattern,
+      ]),
+    );
     expect(byCol.get(0)).toBeUndefined();
     expect(byCol.get(1)).toBeUndefined();
     expect(byCol.get(2)).toBe('0');
@@ -135,16 +163,22 @@ describe('buildStyleRequests', () => {
       reqs.some(
         (r) =>
           'repeatCell' in r &&
-          (r as { repeatCell: { cell: { userEnteredFormat?: { wrapStrategy?: string } } } }).repeatCell.cell
-            .userEnteredFormat?.wrapStrategy === 'WRAP',
+          (r as { repeatCell: { cell: { userEnteredFormat?: { wrapStrategy?: string } } } })
+            .repeatCell.cell.userEnteredFormat?.wrapStrategy === 'WRAP',
       ),
     ).toBe(true);
     expect(
       reqs.some(
         (r) =>
           'updateDimensionProperties' in r &&
-          (r as { updateDimensionProperties: { range: { dimension: string }; properties: { pixelSize: number } } })
-            .updateDimensionProperties.range.dimension === 'COLUMNS',
+          (
+            r as {
+              updateDimensionProperties: {
+                range: { dimension: string };
+                properties: { pixelSize: number };
+              };
+            }
+          ).updateDimensionProperties.range.dimension === 'COLUMNS',
       ),
     ).toBe(true);
   });
@@ -158,18 +192,30 @@ describe('buildStyleRequests', () => {
         ['e2', 'missing'],
       ],
     };
-    const reqs = buildStyleRequests([{ properties: { sheetId: 2, title: estadoTab.title } }], [estadoTab]);
+    const reqs = buildStyleRequests(
+      [{ properties: { sheetId: 2, title: estadoTab.title } }],
+      [estadoTab],
+    );
     const validation = reqs.find((r) => 'setDataValidation' in r) as
-      | { setDataValidation: { rule: { condition: { type: string; values: Array<{ userEnteredValue: string }> } } } }
+      | {
+          setDataValidation: {
+            rule: { condition: { type: string; values: Array<{ userEnteredValue: string }> } };
+          };
+        }
       | undefined;
     expect(validation?.setDataValidation.rule.condition.type).toBe('ONE_OF_LIST');
-    expect(validation?.setDataValidation.rule.condition.values.map((v) => v.userEnteredValue)).toEqual(['exists', 'missing']);
+    expect(
+      validation?.setDataValidation.rule.condition.values.map((v) => v.userEnteredValue),
+    ).toEqual(['exists', 'missing']);
     const conditional = reqs.filter((r) => 'addConditionalFormatRule' in r);
     expect(conditional.length).toBe(2);
   });
 
   it('portada: banner a ancho completo (merge), acento lima y sin banding', () => {
-    const reqs = buildStyleRequests([{ properties: { sheetId: 0, title: '00_Portada' } }], [tabs[0]]);
+    const reqs = buildStyleRequests(
+      [{ properties: { sheetId: 0, title: '00_Portada' } }],
+      [tabs[0]],
+    );
     expect(reqs.some((r) => 'addBanding' in r)).toBe(false);
     expect(reqs.some((r) => 'mergeCells' in r)).toBe(true);
     const limeColor = hexToRgb(CD.accent);
@@ -177,8 +223,8 @@ describe('buildStyleRequests', () => {
       (r) =>
         'repeatCell' in r &&
         JSON.stringify(
-          (r as { repeatCell: { cell: { userEnteredFormat?: { backgroundColor?: unknown } } } }).repeatCell.cell
-            .userEnteredFormat?.backgroundColor,
+          (r as { repeatCell: { cell: { userEnteredFormat?: { backgroundColor?: unknown } } } })
+            .repeatCell.cell.userEnteredFormat?.backgroundColor,
         ) === JSON.stringify(limeColor),
     );
     expect(hasLime).toBe(true);
@@ -186,7 +232,11 @@ describe('buildStyleRequests', () => {
 
   it('idempotente: borra protecciones y bandas previas', () => {
     const meta: SheetMeta[] = [
-      { properties: { sheetId: 1, title: '02_Entradas' }, protectedRanges: [{ protectedRangeId: 99 }], bandedRanges: [{ bandedRangeId: 77 }] },
+      {
+        properties: { sheetId: 1, title: '02_Entradas' },
+        protectedRanges: [{ protectedRangeId: 99 }],
+        bandedRanges: [{ bandedRangeId: 77 }],
+      },
     ];
     const reqs = buildStyleRequests(meta, [tabs[1]]);
     expect(reqs).toContainEqual({ deleteProtectedRange: { protectedRangeId: 99 } });

@@ -85,7 +85,11 @@ export function registerFormsIpc(deps: FormsIpcDeps): void {
       fileFeatureKey: FORMS_FEATURE_KEY,
       applyContent: (input, content) => {
         const state = parseFormsState(content);
-        forms.applyDriveState(input, { forms: state.forms, links: state.links });
+        forms.applyDriveState(input, {
+          forms: state.forms,
+          links: state.links,
+          mappings: state.mappings,
+        });
         return state.schemaVersion;
       },
       getDriveMeta: (input) => forms.getDriveMeta(input),

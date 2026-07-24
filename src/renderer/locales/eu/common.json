@@ -12,7 +12,8 @@
     "openProject": "Ireki {{name}} proiektua",
     "deleteProject": "Ezabatu {{name}} proiektua",
     "importProject": "Inportatu proiektua",
-    "exportProject": "Esportatu {{name}} proiektua"
+    "exportProject": "Esportatu {{name}} proiektua",
+    "version": "v{{version}}"
   },
   "projectFile": {
     "exportSuccess": "Proiektua hona esportatu da: {{path}}",
@@ -647,7 +648,10 @@
       "confirmArchive": "Berretsi artxibatzea",
       "archiveWarning": "Artxibatzeko, lehenik objektuaren erregistroak eta propietateak ezabatu behar dira HubSpot-en.",
       "deleteDraft": "Ezabatu zirriborroa",
-      "close": "Itxi"
+      "close": "Itxi",
+      "environments": "Ingurune bakoitzeko egoera",
+      "sandbox": "Sandbox",
+      "production": "Produkzioa"
     },
     "wizard": {
       "title": "Sortu objektu pertsonalizatua",
@@ -696,7 +700,12 @@
     "deleteDraftTitle": "Ezabatu zirriborroa",
     "deleteDraftBody": "Objektuaren zirriborroa ezabatuko da. Ekintza hau ezin da desegin. Jarraitu nahi duzu?",
     "syncToastDone": "Sinkronizazioa osatu da.",
-    "syncToastError": "Ezin izan da sinkronizatu: {{error}}"
+    "syncToastError": "Ezin izan da sinkronizatu: {{error}}",
+    "envStatus": {
+      "absent": "ez dago",
+      "created": "sortua",
+      "divergent": "dibergentea"
+    }
   },
   "forms": {
     "title": "CRM / Inprimakiak",

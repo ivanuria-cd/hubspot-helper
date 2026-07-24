@@ -9,7 +9,11 @@ import { registerCustomObjectTools } from './mcp-tools';
 import { createCustomObjectService } from './service';
 import { createMemoryCustomObjectStore } from './store';
 import type { SchemasApi } from '../connectors/hubspot/schemas';
-import type { ObjectUpsertDraftInput } from '@shared/types/custom-objects';
+import {
+  deriveStatus,
+  type CustomObjectDefinition,
+  type ObjectUpsertDraftInput,
+} from '@shared/types/custom-objects';
 import type { McpContext } from '../mcp/types';
 
 const ctx: McpContext = { projectId: 'p1', sessionId: 's1' };
@@ -69,13 +73,9 @@ describe('registerCustomObjectTools (tools MCP de objetos custom)', () => {
     const { registry } = setup();
     const created = (await call(registry, 'custom_objects_upsert_draft', {
       definition: draft,
-    })) as {
-      id: string;
-      status: string;
-      name: string;
-    };
+    })) as CustomObjectDefinition;
     expect(created.id).toBeTruthy();
-    expect(created.status).toBe('draft');
+    expect(deriveStatus(created)).toBe('draft');
     expect(created.name).toBe('machine');
   });
 

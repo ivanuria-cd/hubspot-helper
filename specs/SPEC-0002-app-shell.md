@@ -1085,7 +1085,8 @@ El render es el actual; las claves se resuelven con ``t(`${i18nPrefix}.title`)``
 SPEC-0008 §38.
 
 Fuera de alcance: la lista, el wizard y el panel de cada pantalla (específicos) no se unifican; solo la cabecera
-+ los dos `Alert`.
+
+- los dos `Alert`.
 
 Caso límite: el prefijo dinámico exige paridad de las subclaves `title`/`changes.title`/`syncHs`/`changes.back`/
 `syncSummary` en las tres familias (se cumple hoy; conviene un test de paridad para blindarlo).
@@ -1155,7 +1156,8 @@ no romper el round-trip de carga (SPEC-0004 §15.5). Toca `ipc/{properties,custo
 Del informe de revisión de código 2026-07-14, bloque 2 (helpers de servicio triplicados). Los tres `service.ts`
 (propiedades, objetos custom, formularios) repiten palabra por palabra `markChanged`, `markDriveWritten`,
 `getDriveMeta` y la cola de timestamps de `applyDriveState`, todos sobre `deps.store.getTimestamps/setTimestamps`
-+ `isoNow`. Continúa la línea de `createProjectRecord` (§23).
+
+- `isoNow`. Continúa la línea de `createProjectRecord` (§23).
 
 Se extrae a `src/main/shared/drive-meta-ops.ts`:
 
@@ -1296,3 +1298,83 @@ solo en `a11y-baseline.spec.ts`: tras verificar el `heading` y antes de `runAxe`
 (hover del heading para sacar el ratón del sidebar + `blur()` del elemento activo) y se espera `.MuiTooltip-tooltip` a
 count 0, escaneando el estado asentado. Sin cambios en `Sidebar.tsx`. Verificación e2e en la máquina del usuario (el
 sandbox no ejecuta Playwright/Electron).
+
+## 39. Cabecera canónica del panel lateral de detalle (Drawer) (PROPUESTO — pendiente de validación, 2026-07-23)
+
+**39.1 Origen.** Petición del usuario: reconciliar los iconos de los paneles laterales de detalle (Drawer
+`anchor="right"`) para que sean consistentes, tomando como referencia el panel de **Propiedades** (`EntryPanel`), que
+es donde el usuario espera encontrar acciones como «Cerrar». Hoy los tres paneles divergen:
+
+- `EntryPanel` (Propiedades, **referencia**): cabecera `Título (flexGrow) + StatusBadge + IconButton Editar (EditIcon)
+  - IconButton Borrar (DeleteIcon) + IconButton Cerrar (CloseIcon)`, todos arriba a la derecha. Aplicar cambios va en
+el cuerpo; «Convertir a Nueva» es un `Button` con texto contextual en el cuerpo.
+- `ObjectPanel` (Objetos custom): la cabecera solo lleva `Título + ObjectStatusBadge`; Editar/Archivar/Eliminar
+  borrador/**Cerrar** son `Button` con texto en una fila **al pie** del panel. El usuario no encuentra «Cerrar» donde
+  lo busca.
+- `FormPanel` (Formularios): «Cerrar» ya es `IconButton` (CloseIcon) arriba, pero «Editar» es un `Button` con texto en
+  la cabecera (no un IconButton).
+
+**39.2 Norma (disposición canónica).** El primer elemento del panel es una cabecera
+`Stack direction="row" alignItems="center" spacing={1}` con, en este orden:
+
+1. `Typography variant="h6"` con `sx={{ flexGrow: 1 }}` (título del elemento).
+2. El badge de estado, si la feature lo tiene (`StatusBadge`/`ObjectStatusBadge`).
+3. Cero o más `IconButton` de acción sobre el elemento (editar, y las destructivas archivar/eliminar), de menor a
+   mayor peligrosidad.
+4. **Siempre como último elemento**, el `IconButton` de **Cerrar** con `CloseIcon`.
+
+Reglas:
+
+- Las acciones principales del elemento (editar, borrar/archivar/eliminar borrador) son `IconButton` **solo icono** en
+  la cabecera. Cada uno lleva `aria-label` i18n (patrón `EntryPanel`); no se añade `Tooltip` (paridad exacta con la
+  referencia). Las destructivas pueden usar `color="error"`.
+- El mapeo verbo→icono reutiliza **§19**: editar `EditIcon`, borrar/eliminar `DeleteIcon`, archivar `ArchiveIcon`,
+  cerrar `CloseIcon`.
+- Las acciones **contextuales de sección** (aplicar cambio en sandbox/producción, convertir, vincular origen, añadir
+  campos faltantes) NO van en la cabecera: se mantienen como `Button` con texto y `startIcon` (§19) dentro de su
+  sección del cuerpo, como ya hace `EntryPanel`.
+- No queda ninguna fila de acciones al pie del panel; la única «salida» explícita es el `IconButton` Cerrar de la
+  cabecera (más el `onClose` del backdrop del Drawer, ya presente).
+
+**39.3 Adopción.** SPEC-0007 §35 (`ObjectPanel`) y SPEC-0008 §40 (`FormPanel`). `EntryPanel` es la referencia y no
+cambia.
+
+**39.4 Alcance.** Solo los tres componentes de panel; reutiliza las claves i18n de aria-label ya existentes por feature
+(o añade las que falten, detalladas en cada adopción). Sin cambios de lógica, IPC ni store. Consistencia
+visual/a11y transversal (como §14, §31).
+
+**39.5 Tests.** Por panel (en su adopción): la cabecera contiene el `IconButton` con el `aria-label` de cerrar; el
+badge de estado (si aplica) precede a las acciones; no hay botón «Cerrar» con texto al pie; axe sin regresiones.
+
+## 40. Versión de la app en la pantalla de bienvenida y bump a 1.0.1 (PROPUESTO — pendiente de validación, 2026-07-23)
+
+**40.1 Origen.** Petición del usuario: mostrar la versión del programa en la esquina **inferior derecha** de la
+ventana de bienvenida y subir el versionado a **1.0.1** (incremento de PATCH por tratarse de un fix; la versión actual
+de `package.json` es `1.0.0`, coherente con SemVer).
+
+**40.2 Versión en la UI.** La versión ya se expone del main al renderer por el puente existente:
+`api.getVersion(): Promise<string>` (`preload/index.ts:6`) → `IpcChannels.appGetVersion` → `app.getVersion()`
+(`main/ipc/app-settings.ts:9`); tipada en `renderer/shared/types/ipc.ts:235`. **No hace falta IPC nuevo.**
+
+`WelcomeScreen` (`renderer/app/components/welcome/WelcomeScreen.tsx`) añade al final del layout —que ya es
+`Box component="main"` en `flex column` con `minHeight: 100vh` y el section claro con `flexGrow: 1`— un
+`Box component="footer"` con la versión alineada a la derecha (esquina inferior derecha de la ventana). La versión se
+carga con `useEffect`+`useState` (`api.getVersion()`), mostrando cadena vacía hasta resolver (dato trivial; no requiere
+Skeleton, coherente con §17).
+
+Texto vía i18n: clave `welcome.version` con interpolación `{{version}}` en los **7** locales (valor base `v{{version}}`).
+Color de texto que cumpla AA para texto pequeño sobre `bgLight` (`text.secondary`/`text.primary`; el tono `#7F7790` no
+se usa en texto pequeño, SPEC-0000 §4).
+
+**40.3 Bump de versión.** `package.json` `version` `1.0.0` → `1.0.1`. `app.getVersion()` lee esta versión en el
+paquete, por lo que la UI reflejará `v1.0.1` automáticamente. (Nota: en `dev`/tests Electron puede reportar otra
+versión; en el instalador reporta la de `package.json`.)
+
+**40.4 Alcance.** `WelcomeScreen.tsx` (footer + carga de versión), `package.json` (bump), i18n `welcome.version` ×7
+locales. Sin cambios de IPC ni de lógica.
+
+**40.5 Tests.** `WelcomeScreen.spec.tsx`: mockeando `api.getVersion()` → `'1.0.1'`, el footer muestra `v1.0.1`; sin
+regresiones a11y. Se actualiza el mock del puente `api` del spec si lo define.
+
+**40.6 Relación con SPEC-0017.** El bump aquí es puntual (un fix); la mecánica de publicación de releases es SPEC-0017.
+No se toca `electron-builder.yml` ni el workflow.

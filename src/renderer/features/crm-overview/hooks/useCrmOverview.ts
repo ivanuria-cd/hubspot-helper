@@ -1,3 +1,4 @@
+import { pendingChangesOf } from '@shared/types/custom-objects';
 import { useAsyncResource } from '@shared/hooks/useAsyncResource';
 
 interface AreaCount {
@@ -45,7 +46,7 @@ export function useCrmOverview(projectId: string): CrmOverview & { reload: () =>
           },
           objects: {
             total: (defs ?? []).length,
-            pending: (defs ?? []).reduce((n, d) => n + (d.pendingChanges?.length ?? 0), 0),
+            pending: (defs ?? []).reduce((n, d) => n + pendingChangesOf(d).length, 0),
           },
           forms: { total: (forms ?? []).length, pending: (formChanges ?? []).length },
         },

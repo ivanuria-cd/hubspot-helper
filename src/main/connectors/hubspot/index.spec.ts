@@ -24,7 +24,9 @@ function memoryConfigs(): HubSpotConfigStore {
   };
 }
 
-function memoryTokens(): TokenStore & { peek: (p: string, e: HubSpotEnvironment) => string | null } {
+function memoryTokens(): TokenStore & {
+  peek: (p: string, e: HubSpotEnvironment) => string | null;
+} {
   const data = new Map<string, string>();
   const key = (p: string, e: HubSpotEnvironment) => `${p}:${e}`;
   return {
@@ -74,7 +76,11 @@ describe('conector HubSpot (façade)', () => {
       configs: memoryConfigs(),
       verify: () => Promise.reject(new Error('Token inválido')),
     });
-    const result = await failing.saveToken({ projectId: 'p1', environment: 'production', token: 'malo' });
+    const result = await failing.saveToken({
+      projectId: 'p1',
+      environment: 'production',
+      token: 'malo',
+    });
     expect(result.success).toBe(false);
     expect(result.error).toBe('Token inválido');
     expect(failing.getStatus('p1')).toBeNull();
@@ -83,7 +89,9 @@ describe('conector HubSpot (façade)', () => {
   it('cambia el entorno activo', async () => {
     await connector.saveToken({ projectId: 'p1', environment: 'production', token: 'a' });
     await connector.saveToken({ projectId: 'p1', environment: 'sandbox', token: 'b' });
-    expect(connector.setEnvironment({ projectId: 'p1', environment: 'sandbox' }).success).toBe(true);
+    expect(connector.setEnvironment({ projectId: 'p1', environment: 'sandbox' }).success).toBe(
+      true,
+    );
     expect(connector.getStatus('p1')?.activeEnvironment).toBe('sandbox');
   });
 

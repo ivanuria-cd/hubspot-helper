@@ -49,7 +49,9 @@ export function createHttpSseApp(deps: HttpSseDeps): Express {
       const server = deps.serverFactory();
       await server.connect(transport);
     } catch (error) {
-      deps.log?.(`Error en conexión SSE: ${error instanceof Error ? error.message : String(error)}`);
+      deps.log?.(
+        `Error en conexión SSE: ${error instanceof Error ? error.message : String(error)}`,
+      );
       if (!res.headersSent) {
         res.status(500).json({ error: 'Internal server error' });
       } else {
@@ -68,7 +70,9 @@ export function createHttpSseApp(deps: HttpSseDeps): Express {
       }
       await transport.handlePostMessage(req, res);
     } catch (error) {
-      deps.log?.(`Error en POST /messages: ${error instanceof Error ? error.message : String(error)}`);
+      deps.log?.(
+        `Error en POST /messages: ${error instanceof Error ? error.message : String(error)}`,
+      );
       if (!res.headersSent) {
         res.status(500).json({ error: 'Internal server error' });
       }

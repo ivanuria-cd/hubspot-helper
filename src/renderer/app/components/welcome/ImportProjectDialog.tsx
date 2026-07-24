@@ -50,7 +50,13 @@ export function ImportProjectDialog({
   ].filter(Boolean) as string[];
 
   return (
-    <Dialog open={open} onClose={onCancel} aria-labelledby="import-dialog-title" maxWidth="sm" fullWidth>
+    <Dialog
+      open={open}
+      onClose={onCancel}
+      aria-labelledby="import-dialog-title"
+      maxWidth="sm"
+      fullWidth
+    >
       <DialogTitle id="import-dialog-title">{t('projectFile.importTitle')}</DialogTitle>
       <DialogContent dividers>
         {summary ? (

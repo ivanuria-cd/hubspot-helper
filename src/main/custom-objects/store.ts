@@ -7,6 +7,7 @@
 import Store from 'electron-store';
 import type { CustomObjectDefinition } from '@shared/types/custom-objects';
 import { createProjectRecord } from '../shared/project-record';
+import { migrateDefinitions } from './migrate';
 
 export interface CustomObjectState {
   definitions: CustomObjectDefinition[];
@@ -43,7 +44,8 @@ export class ElectronCustomObjectStore implements CustomObjectStore {
   );
 
   get(projectId: string): CustomObjectState {
-    return { definitions: this.states.get(projectId)?.definitions ?? [] };
+    // Migración lazy v1→v2 (estado por entorno, SPEC-0007 §34); idempotente si ya es v2.
+    return { definitions: migrateDefinitions(this.states.get(projectId)?.definitions ?? []) };
   }
 
   set(projectId: string, state: CustomObjectState): void {

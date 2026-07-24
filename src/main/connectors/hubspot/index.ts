@@ -80,10 +80,13 @@ export function createHubSpotConnector(deps: HubSpotConnectorDeps) {
       return {
         success: true,
         portalId: info.portalId,
-        portalName: info.portalName
+        portalName: info.portalName,
       };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Error desconocido' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Error desconocido',
+      };
     }
   }
 

@@ -51,14 +51,14 @@ export function FormPanel({
       <Box sx={{ width: SIDE_PANEL_WIDTH, p: 3 }} role="region" aria-label={t('forms.panel.title')}>
         {form ? (
           <Stack spacing={2}>
-            <Stack direction="row" alignItems="center">
+            <Stack direction="row" alignItems="center" spacing={1}>
               <Typography variant="h6" sx={{ flexGrow: 1 }}>
                 {form.name}
               </Typography>
               {form.formType === 'hubspot' ? (
-                <Button size="small" startIcon={<EditIcon />} onClick={onEdit} disabled={busy}>
-                  {t('forms.panel.edit')}
-                </Button>
+                <IconButton aria-label={t('forms.panel.edit')} onClick={onEdit} disabled={busy}>
+                  <EditIcon />
+                </IconButton>
               ) : null}
               <IconButton aria-label={t('forms.panel.close')} onClick={onClose}>
                 <CloseIcon />

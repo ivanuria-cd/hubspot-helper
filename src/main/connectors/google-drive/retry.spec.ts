@@ -33,7 +33,9 @@ describe('withDriveRetry (SPEC-0004 §25)', () => {
       {
         list: () => {
           calls += 1;
-          return calls === 1 ? Promise.reject({ response: { status: 500 } }) : Promise.resolve(['x']);
+          return calls === 1
+            ? Promise.reject({ response: { status: 500 } })
+            : Promise.resolve(['x']);
         },
       },
       { delayFn: noDelay },

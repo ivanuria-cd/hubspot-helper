@@ -7,7 +7,11 @@ import {
   updateSchemaBody,
 } from './changes';
 import type { ChangeFactoryDeps } from './changes';
-import type { CustomObjectDefinition, SchemaChange } from '@shared/types/custom-objects';
+import {
+  emptyEnvironments,
+  type CustomObjectDefinition,
+  type SchemaChange,
+} from '@shared/types/custom-objects';
 import type { RemoteSchema } from '../connectors/hubspot/schemas';
 
 let counter = 0;
@@ -34,7 +38,7 @@ function def(over: Partial<CustomObjectDefinition> = {}): CustomObjectDefinition
         options: [{ label: '', value: '', displayOrder: 0, hidden: false }],
       },
     ],
-    status: 'draft',
+    environments: emptyEnvironments(),
     createdAt: deps.now(),
     updatedAt: deps.now(),
     ...over,
@@ -97,7 +101,33 @@ describe('diffSchema', () => {
   });
 
   it('etiqueta distinta genera update_schema', () => {
-    const changes = diffSchema(def({ labels: { singular: 'Equipo', plural: 'Equipos' } }), remote(), deps);
+    const changes = diffSchema(
+      def({ labels: { singular: 'Equipo', plural: 'Equipos' } }),
+      remote(),
+      deps,
+    );
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.operation).toBe('update_schema');
+  });
+
+  it('no diverge si el remoto expande las listas (superset) — §36', () => {
+    const changes = diffSchema(
+      def(),
+      remote({
+        searchableProperties: ['model', 'hs_created_by'],
+        requiredProperties: ['model', 'hs_object_id'],
+      }),
+      deps,
+    );
+    expect(changes).toEqual([]);
+  });
+
+  it('diverge si el local pide una required ausente en el remoto — §36', () => {
+    const changes = diffSchema(
+      def({ requiredProperties: ['model', 'serial'] }),
+      remote({ requiredProperties: ['model'] }),
+      deps,
+    );
     expect(changes).toHaveLength(1);
     expect(changes[0]?.operation).toBe('update_schema');
   });

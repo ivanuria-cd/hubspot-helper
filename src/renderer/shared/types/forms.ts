@@ -48,6 +48,16 @@ export interface FormOriginLink {
   createdAt: string;
 }
 
+/**
+ * Correspondencia de un formulario lógico con su id de HubSpot en cada entorno (SPEC-0008 §41).
+ * La app crea los formularios, así que conoce la relación sandbox↔producción sin adivinar por nombre.
+ */
+export interface FormEnvMapping {
+  key: string; // uuid local, estable entre entornos
+  name: string;
+  ids: { sandbox?: string; production?: string };
+}
+
 export type FieldCoverageStatus = 'present' | 'missing';
 
 export interface FieldCoverageItem {
@@ -73,7 +83,8 @@ export type FormChangeOperation = 'create_form' | 'add_fields' | 'update_field' 
 /** Cambio pendiente sobre un formulario (análogo a HsPropertyChange de SPEC-0006). */
 export interface FormChange {
   id: string;
-  formId?: string; // ausente en create_form hasta aplicarse
+  formId?: string; // legacy (id del entorno activo); la correspondencia por entorno vive en FormEnvMapping (§41)
+  localFormId?: string; // ref a FormEnvMapping.key: relaciona el cambio con el formulario lógico
   operation: FormChangeOperation;
   summary: string;
   payload: unknown; // body para POST/PATCH /marketing/v3/forms

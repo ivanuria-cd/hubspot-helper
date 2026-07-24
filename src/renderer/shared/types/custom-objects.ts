@@ -1,8 +1,10 @@
 /**
  * Contrato de la gestión de objetos custom de HubSpot (SPEC-0007), compartido entre
  * main, preload y renderer. La creación/edición/archivado del schema se modela como
- * cambios pendientes revisables (sandbox→producción); HubSpot asigna `objectTypeId`
- * distinto por entorno, por eso se guarda por entorno y se reconcilia por `name`.
+ * cambios pendientes revisables (sandbox→producción). HubSpot asigna `objectTypeId`
+ * distinto por entorno, y desde SPEC-0007 §34 el estado y el cambio pendiente se
+ * guardan POR ENTORNO (`environments`): un objeto puede existir en sandbox y no en
+ * producción, y cada entorno se reconcilia por `name` de forma independiente.
  */
 import type { HsPropertyOption, HsPropertyType } from '@shared/types/properties';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
@@ -23,7 +25,7 @@ export interface ObjectLabels {
   plural: string;
 }
 
-/** Ids asignados por HubSpot, por entorno (no idempotentes entre portales). */
+/** Ids asignados por HubSpot, por entorno (no idempotentes entre portales). Legacy v1 (§34 migración). */
 export interface EnvScopedId {
   sandbox?: string;
   production?: string;
@@ -42,6 +44,18 @@ export interface SchemaChange {
   createdAt: string;
 }
 
+/** Estado del objeto EN UN ENTORNO concreto (SPEC-0007 §34). */
+export type EnvObjectStatus = 'absent' | 'created' | 'divergent';
+
+export interface EnvSchemaState {
+  status: EnvObjectStatus;
+  objectTypeId?: string;
+  fullyQualifiedName?: string;
+  /** Operación que falta aplicar en ESE entorno (create/update_schema/archive), o ausente. */
+  pendingChange?: SchemaChange;
+}
+
+/** Estado derivado (solo presentación: badge de lista y resumen). */
 export type CustomObjectStatus = 'draft' | 'created' | 'divergent' | 'archived';
 
 export interface CustomObjectDefinition {
@@ -56,12 +70,33 @@ export interface CustomObjectDefinition {
   associatedObjects?: string[];
   properties: CustomObjectPropertyDef[];
   allowSensitiveProperties?: boolean;
-  objectTypeId?: EnvScopedId;
-  fullyQualifiedName?: EnvScopedId;
-  status: CustomObjectStatus;
-  pendingChanges?: SchemaChange[];
+  environments: Record<HubSpotEnvironment, EnvSchemaState>;
+  archiveRequested?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export const CUSTOM_OBJECT_ENVIRONMENTS: HubSpotEnvironment[] = ['sandbox', 'production'];
+
+export function emptyEnvironments(): Record<HubSpotEnvironment, EnvSchemaState> {
+  return { sandbox: { status: 'absent' }, production: { status: 'absent' } };
+}
+
+/** Resumen global para el badge de la lista (SPEC-0007 §34.4). */
+export function deriveStatus(def: CustomObjectDefinition): CustomObjectStatus {
+  if (def.archiveRequested) return 'archived';
+  // Tolerante a `environments` ausente (datos legacy o mocks parciales); en runtime el store migra.
+  const envs = CUSTOM_OBJECT_ENVIRONMENTS.map((env) => def.environments?.[env]);
+  if (envs.some((e) => e?.status === 'divergent')) return 'divergent';
+  if (envs.some((e) => e?.status === 'created')) return 'created';
+  return 'draft';
+}
+
+/** Cambios pendientes de todos los entornos (uno por entorno como máximo). */
+export function pendingChangesOf(def: CustomObjectDefinition): SchemaChange[] {
+  return CUSTOM_OBJECT_ENVIRONMENTS.map((env) => def.environments?.[env]?.pendingChange).filter(
+    (change): change is SchemaChange => Boolean(change),
+  );
 }
 
 export interface CustomObjectsSyncResult {
@@ -83,7 +118,7 @@ export interface ObjectUpsertDraftInput {
   projectId: string;
   definition: Omit<
     CustomObjectDefinition,
-    'id' | 'status' | 'pendingChanges' | 'objectTypeId' | 'fullyQualifiedName' | 'createdAt' | 'updatedAt'
+    'id' | 'environments' | 'archiveRequested' | 'createdAt' | 'updatedAt'
   > & { id?: string };
 }
 

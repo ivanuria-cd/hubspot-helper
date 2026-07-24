@@ -36,6 +36,7 @@ function setup() {
     subscriptionsApiFor: () => ({ listDefinitions: vi.fn(() => Promise.resolve([])) }),
     entriesFor: () => [],
     originsFor: () => origins,
+    activeEnvironment: () => 'sandbox',
     newId: () => `id-${(counter += 1)}`,
     now: () => '2026-07-02T00:00:00.000Z',
   });

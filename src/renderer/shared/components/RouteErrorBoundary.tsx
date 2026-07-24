@@ -17,7 +17,12 @@ export function RouteErrorBoundary(): JSX.Element {
       <Alert
         severity="error"
         action={
-          <Button color="inherit" size="small" startIcon={<RefreshIcon />} onClick={() => navigate(0)}>
+          <Button
+            color="inherit"
+            size="small"
+            startIcon={<RefreshIcon />}
+            onClick={() => navigate(0)}
+          >
             {t('errorBoundary.reload')}
           </Button>
         }

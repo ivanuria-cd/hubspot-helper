@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, Container, List, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
@@ -32,6 +32,12 @@ export function WelcomeScreen({
 }: WelcomeScreenProps): JSX.Element {
   const { t } = useTranslation('common');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [version, setVersion] = useState('');
+
+  useEffect(() => {
+    const pending = window.api?.getVersion?.();
+    if (pending) void pending.then(setVersion).catch(() => undefined);
+  }, []);
 
   const handleCreate = (input: NewProjectInput): void => {
     onCreateProject(input);
@@ -132,6 +138,15 @@ export function WelcomeScreen({
             </Typography>
           )}
         </Container>
+      </Box>
+
+      <Box
+        component="footer"
+        sx={{ backgroundColor: cdPalette.bgLight, px: { xs: 2, md: 3 }, py: 1, textAlign: 'right' }}
+      >
+        <Typography variant="caption" color="text.secondary">
+          {version ? t('welcome.version', { version }) : ''}
+        </Typography>
       </Box>
 
       <NewProjectDialog

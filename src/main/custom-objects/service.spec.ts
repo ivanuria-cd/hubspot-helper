@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createCustomObjectService } from './service';
 import { createMemoryCustomObjectStore } from './store';
-import type { SchemasApi } from '../connectors/hubspot/schemas';
-import type { ObjectUpsertDraftInput } from '@shared/types/custom-objects';
+import type { SchemasApi, RemoteSchema } from '../connectors/hubspot/schemas';
+import { deriveStatus, type ObjectUpsertDraftInput } from '@shared/types/custom-objects';
 
 let counter = 0;
 function makeService(
@@ -28,105 +28,135 @@ const draft: ObjectUpsertDraftInput['definition'] = {
   properties: [{ name: 'model', label: 'Modelo', type: 'string', fieldType: 'text' }],
 };
 
+function remote(over: Partial<RemoteSchema> = {}): RemoteSchema {
+  return {
+    objectTypeId: '2-1',
+    fullyQualifiedName: 'p1_machine',
+    name: 'machine',
+    labels: { singular: 'Máquina', plural: 'Máquinas' },
+    primaryDisplayProperty: 'model',
+    requiredProperties: ['model'],
+    secondaryDisplayProperties: [],
+    searchableProperties: [],
+    archived: false,
+    ...over,
+  };
+}
+
+const firstDef = (service: ReturnType<typeof makeService>['service']) =>
+  service.listDefinitions({ projectId: 'p1' })[0]!;
+
 describe('createCustomObjectService', () => {
   it('upsertDraft crea un borrador con estado draft', () => {
     const { service } = makeService({});
     const created = service.upsertDraft({ projectId: 'p1', definition: draft });
-    expect(created.status).toBe('draft');
+    expect(deriveStatus(created)).toBe('draft');
     expect(created.id).toBeTruthy();
     expect(service.listDefinitions({ projectId: 'p1' })).toHaveLength(1);
   });
 
-  it('sync marca draft + create cuando no existe en el portal', async () => {
+  it('sync marca create por entorno cuando no existe en el portal', async () => {
     const { service } = makeService({ listSchemas: vi.fn(() => Promise.resolve([])) });
     service.upsertDraft({ projectId: 'p1', definition: draft });
     const summary = await service.syncHubspot({ projectId: 'p1' });
     expect(summary.draft).toBe(1);
-    const change = service.listDefinitions({ projectId: 'p1' })[0]?.pendingChanges?.[0];
-    expect(change?.operation).toBe('create');
+    const def = firstDef(service);
+    expect(def.environments.sandbox.pendingChange?.operation).toBe('create');
+    expect(def.environments.production.pendingChange?.operation).toBe('create');
   });
 
-  it('applyChange create guarda el objectTypeId del entorno y no marca el otro', async () => {
+  it('applyChange create guarda el objectTypeId del entorno y no toca el otro', async () => {
     const createSchema = vi.fn(() =>
       Promise.resolve({
         status: 201,
         data: { objectTypeId: '2-7', fullyQualifiedName: 'p1_machine' },
       }),
     );
-    const { service } = makeService(
-      { listSchemas: vi.fn(() => Promise.resolve([])), createSchema },
-      'sandbox',
-    );
+    const { service } = makeService({
+      listSchemas: vi.fn(() => Promise.resolve([])),
+      createSchema,
+    });
     service.upsertDraft({ projectId: 'p1', definition: draft });
     await service.syncHubspot({ projectId: 'p1' });
-    const changeId = service.listDefinitions({ projectId: 'p1' })[0]!.pendingChanges![0]!.id;
+    const changeId = firstDef(service).environments.sandbox.pendingChange!.id;
 
     const result = await service.applyChange({ projectId: 'p1', changeId, environment: 'sandbox' });
 
     expect(result.success).toBe(true);
     expect(createSchema).toHaveBeenCalled();
-    const def = service.listDefinitions({ projectId: 'p1' })[0]!;
-    expect(def.objectTypeId?.sandbox).toBe('2-7');
-    expect(def.objectTypeId?.production).toBeUndefined();
-    expect(def.status).toBe('created');
-    expect(def.pendingChanges?.[0]?.appliedToSandbox).toBe(true);
-    expect(def.pendingChanges?.[0]?.appliedToProduction).toBe(false);
+    const def = firstDef(service);
+    expect(def.environments.sandbox.objectTypeId).toBe('2-7');
+    expect(def.environments.sandbox.status).toBe('created');
+    expect(def.environments.production.objectTypeId).toBeUndefined();
   });
 
-  it('update_schema falla si el objeto no existe en el entorno', async () => {
-    const updateSchema = vi.fn(() => Promise.resolve({ status: 200, data: {} }));
-    const { service } = makeService(
-      {
-        listSchemas: vi.fn(() =>
-          Promise.resolve([
-            {
-              objectTypeId: '2-1',
-              fullyQualifiedName: 'p1_machine',
-              name: 'machine',
-              labels: { singular: 'Equipo', plural: 'Equipos' },
-              primaryDisplayProperty: 'model',
-              requiredProperties: ['model'],
-              secondaryDisplayProperties: [],
-              searchableProperties: [],
-              archived: false,
-            },
-          ]),
-        ),
-        updateSchema,
-      },
-      'sandbox',
+  it('applyChange crea en el entorno destino aunque el objeto exista en el otro (bug §34)', async () => {
+    // Existe en sandbox pero NO en producción: aplicar en producción debe CREAR, no fallar.
+    const listSchemas = vi.fn((env?: string) =>
+      Promise.resolve(env === 'sandbox' ? [remote()] : []),
     );
-    // El draft local difiere en labels respecto al remoto -> divergent + update_schema.
+    const createSchema = vi.fn(() =>
+      Promise.resolve({
+        status: 201,
+        data: { objectTypeId: '2-prod', fullyQualifiedName: 'p1_machine' },
+      }),
+    );
+    const { service } = makeService({ listSchemas, createSchema });
     service.upsertDraft({ projectId: 'p1', definition: draft });
     await service.syncHubspot({ projectId: 'p1' });
-    const def = service.listDefinitions({ projectId: 'p1' })[0]!;
-    const change = def.pendingChanges!.find((c) => c.operation === 'update_schema')!;
+    const def = firstDef(service);
+    expect(def.environments.sandbox.status).toBe('created');
+    expect(def.environments.production.pendingChange?.operation).toBe('create');
 
-    // Aplicar en production (donde no se ha sincronizado/creado) debe fallar.
     const result = await service.applyChange({
       projectId: 'p1',
-      changeId: change.id,
+      changeId: def.environments.production.pendingChange!.id,
       environment: 'production',
     });
-    expect(result.success).toBe(false);
-    expect(updateSchema).not.toHaveBeenCalled();
+
+    expect(result.success).toBe(true);
+    expect(createSchema).toHaveBeenCalled();
+    expect(firstDef(service).environments.production.objectTypeId).toBe('2-prod');
+  });
+
+  it('applyChange absorbe «ya existe»: reconcilia y actualiza (patrón §38)', async () => {
+    let listCall = 0;
+    const listSchemas = vi.fn(() => {
+      listCall += 1;
+      // Las 2 del sync (sandbox+producción) vacías; la del catch devuelve el remoto.
+      return Promise.resolve(listCall <= 2 ? [] : [remote({ objectTypeId: '2-x' })]);
+    });
+    const createSchema = vi.fn(() =>
+      Promise.reject({ response: { status: 409, data: { category: 'OBJECT_ALREADY_EXISTS' } } }),
+    );
+    const updateSchema = vi.fn(() => Promise.resolve({ status: 200, data: {} }));
+    const { service } = makeService({ listSchemas, createSchema, updateSchema });
+    service.upsertDraft({ projectId: 'p1', definition: draft });
+    await service.syncHubspot({ projectId: 'p1' });
+    const changeId = firstDef(service).environments.sandbox.pendingChange!.id;
+
+    const result = await service.applyChange({ projectId: 'p1', changeId, environment: 'sandbox' });
+
+    expect(result.success).toBe(true);
+    expect(updateSchema).toHaveBeenCalled();
+    expect(firstDef(service).environments.sandbox.objectTypeId).toBe('2-x');
   });
 
   it('applyChange propaga el mensaje real del error 4xx de HubSpot', async () => {
     const createSchema = vi.fn(() =>
-      Promise.reject({ response: { data: { message: 'name already in use' } } }),
+      Promise.reject({ response: { data: { message: 'name in use' } } }),
     );
-    const { service } = makeService(
-      { listSchemas: vi.fn(() => Promise.resolve([])), createSchema },
-      'sandbox',
-    );
+    const { service } = makeService({
+      listSchemas: vi.fn(() => Promise.resolve([])),
+      createSchema,
+    });
     service.upsertDraft({ projectId: 'p1', definition: draft });
     await service.syncHubspot({ projectId: 'p1' });
-    const changeId = service.listDefinitions({ projectId: 'p1' })[0]!.pendingChanges![0]!.id;
+    const changeId = firstDef(service).environments.sandbox.pendingChange!.id;
 
     const result = await service.applyChange({ projectId: 'p1', changeId, environment: 'sandbox' });
     expect(result.success).toBe(false);
-    expect(result.error).toBe('name already in use');
+    expect(result.error).toBe('name in use');
   });
 
   it('getDriveMeta refleja lastChangedAt tras una mutación', () => {
@@ -164,7 +194,7 @@ describe('createCustomObjectService', () => {
             primaryDisplayProperty: 'name',
             requiredProperties: ['name'],
             properties: [{ name: 'name', label: 'Nombre', type: 'string', fieldType: 'text' }],
-            status: 'draft',
+            environments: { sandbox: { status: 'absent' }, production: { status: 'absent' } },
             createdAt: '2026-06-16T00:00:00.000Z',
             updatedAt: '2026-06-16T00:00:00.000Z',
           },
@@ -181,9 +211,13 @@ describe('createCustomObjectService', () => {
 
   it('syncHubspot no pisa un upsert concurrente durante el await (SPEC-0007 §25)', async () => {
     const store = createMemoryCustomObjectStore();
+    let injected = false;
     const listSchemas = vi.fn(async () => {
-      // Escritura concurrente (otra feature/MCP) mientras la llamada de red está en vuelo.
-      service.upsertDraft({ projectId: 'p1', definition: { ...draft, name: 'gadget' } });
+      // Una única escritura concurrente (otra feature/MCP); sync reconcilia ambos entornos.
+      if (!injected) {
+        injected = true;
+        service.upsertDraft({ projectId: 'p1', definition: { ...draft, name: 'gadget' } });
+      }
       return [];
     });
     const service = createCustomObjectService({
@@ -205,7 +239,7 @@ describe('createCustomObjectService', () => {
   it('applyChange no pisa un upsert concurrente durante el await (SPEC-0007 §25)', async () => {
     const store = createMemoryCustomObjectStore();
     const createSchema = vi.fn(async () => {
-      service.upsertDraft({ projectId: 'p1', definition: { ...draft, name: 'gadget' } });
+      service.upsertDraft({ projectId: 'p1', definition: { ...draft, id: 'g1', name: 'gadget' } });
       return { status: 201, data: { objectTypeId: '2-9', fullyQualifiedName: 'p1_machine' } };
     });
     const service = createCustomObjectService({
@@ -219,10 +253,10 @@ describe('createCustomObjectService', () => {
     service.upsertDraft({ projectId: 'p1', definition: draft });
     await service.syncHubspot({ projectId: 'p1' });
     const machine = service.listDefinitions({ projectId: 'p1' }).find((d) => d.name === 'machine')!;
-    const changeId = machine.pendingChanges![0]!.id;
+    const changeId = machine.environments.sandbox.pendingChange!.id;
     await service.applyChange({ projectId: 'p1', changeId, environment: 'sandbox' });
     const defs = service.listDefinitions({ projectId: 'p1' });
     expect(defs.map((d) => d.name).sort()).toEqual(['gadget', 'machine']);
-    expect(defs.find((d) => d.name === 'machine')!.status).toBe('created');
+    expect(defs.find((d) => d.name === 'machine')!.environments.sandbox.status).toBe('created');
   });
 });

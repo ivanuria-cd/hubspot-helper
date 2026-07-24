@@ -55,7 +55,10 @@ describe('validateEntryInput', () => {
     const long = 'a'.repeat(101);
     const entry = {
       ...valid,
-      hubspotProperty: { mode: 'new', definition: { ...valid.hubspotProperty.definition!, hubspotName: long } },
+      hubspotProperty: {
+        mode: 'new',
+        definition: { ...valid.hubspotProperty.definition!, hubspotName: long },
+      },
     } as EntryUpsertInput['entry'];
     expect(validateEntryInput(entry).map((i) => i.code)).toContain('HUBSPOTNAME_TOO_LONG');
   });

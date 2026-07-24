@@ -68,7 +68,11 @@ export function validateEntryInput(entry: EntryUpsertInput['entry']): Validation
   }
 
   if (typeof e.objectType !== 'string' || !e.objectType.trim())
-    issues.push({ code: 'OBJECT_TYPE_REQUIRED', field: 'objectType', message: 'es obligatorio (string).' });
+    issues.push({
+      code: 'OBJECT_TYPE_REQUIRED',
+      field: 'objectType',
+      message: 'es obligatorio (string).',
+    });
   if (typeof e.name !== 'string' || !e.name.trim())
     issues.push({ code: 'NAME_REQUIRED', field: 'name', message: 'es obligatorio (string).' });
 
@@ -145,9 +149,17 @@ export function validateEntryInput(entry: EntryUpsertInput['entry']): Validation
         return;
       }
       if (typeof src.originId !== 'string' || !src.originId.trim())
-        issues.push({ code: 'SOURCE_ORIGINID_REQUIRED', field: `sources[${i}].originId`, message: 'es obligatorio (string).' });
+        issues.push({
+          code: 'SOURCE_ORIGINID_REQUIRED',
+          field: `sources[${i}].originId`,
+          message: 'es obligatorio (string).',
+        });
       if (typeof src.sourceField !== 'string')
-        issues.push({ code: 'SOURCE_SOURCEFIELD_REQUIRED', field: `sources[${i}].sourceField`, message: 'es obligatorio (string).' });
+        issues.push({
+          code: 'SOURCE_SOURCEFIELD_REQUIRED',
+          field: `sources[${i}].sourceField`,
+          message: 'es obligatorio (string).',
+        });
       const def = src.definition as Record<string, unknown> | undefined;
       if (!def || typeof def !== 'object' || typeof def.kind !== 'string')
         issues.push({
