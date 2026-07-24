@@ -1100,3 +1100,37 @@ pending-changes,service,drive-state,mcp-tools}.ts`, `index.ts` (contributor `.rv
 2), tests. El diccionario se guarda en estado local y en los documentos de Drive (y en `.rvproj`). Requiere rebuild
 app/MCP; typecheck/suite en la máquina del usuario + validación funcional (crear en sandbox, aplicar la creación en
 producción, editar y comprobar que actualiza el formulario correcto en cada entorno).
+
+## 42. `objectTypeId` de los campos sobre objetos custom, resuelto por entorno (PROPUESTO — pendiente de validación, 2026-07-23)
+
+**42.1 Síntoma y causa.** Cada campo de un formulario lleva un `objectTypeId`. Para objetos **estándar** es estable
+(`0-1` contactos, `0-2` empresas…, `OBJECT_TYPE_TO_ID` en `connectors/hubspot/forms.ts`), pero para campos sobre
+objetos **custom** `objectTypeToId(objectType)` devuelve el valor **tal cual** (`forms.ts:34`): el `name` interno tras
+SPEC-0006 §58 (que no es un id válido para la Forms API), o el `objectTypeId` de un entorno antes (no válido en el
+otro). Al aplicar el cambio de formulario (`create_form`/`update_form`/`add_fields`) en el entorno destino, HubSpot
+rechaza el campo. Es el mismo patrón de id no estable que §41 (formId) y SPEC-0006 §58, ahora en los `field.objectTypeId`
+de campos sobre objetos custom. Los formularios solo con campos de objetos estándar no se ven afectados.
+
+**42.2 Decisión.** Al aplicar un cambio de formulario, **resolver el `objectTypeId` de cada campo** cuyo objeto sea
+custom al `objectTypeId` de ESE entorno (por `name`, vía `listSchemas`), reutilizando el resolver de SPEC-0006 §58. Los
+campos estándar (`0-*`) se dejan intactos. La representación del campo guarda el `name` interno del objeto custom
+(estable, coherente con §58); la resolución ocurre solo en la capa de servicio al enviar el payload.
+
+**42.3 Resolución (`forms-management/service.ts`, `applyChange`).** Antes de `createForm`/`patchForm`, recorrer
+`payload.fieldGroups[].fields[]` y reescribir `field.objectTypeId`: si es estándar (`0-*` o clave de
+`OBJECT_TYPE_TO_ID`) → tal cual; si es custom (name / `2-XXXXXXX` no estándar) → `objectTypeId` del entorno destino,
+resuelto por `name` con `listSchemas(env)` (cacheado). Si el objeto custom no existe en el entorno → error claro «el
+objeto custom «{name}» no existe en {entorno}; créalo primero». Se inyecta el resolver `schemasApiFor` en el servicio de
+formularios (hoy tiene `activeEnvironment` desde §41; se añade `schemasApiFor` como en propiedades §58).
+
+**42.4 Impacto.** `forms-management/service.ts` (resolución de `objectTypeId` de campos al aplicar), `forms-management/
+index.ts` (inyección de `schemasApiFor`), tests. `connectors/hubspot/forms.ts` (`objectTypeToId`) no cambia. Sin cambios
+en el modelo persistido (los campos ya guardan lo que corresponda; para custom, el `name`).
+
+**42.5 Casos límite.** Formularios solo con campos estándar → sin cambio. Objeto custom ausente en el entorno → error
+claro (no un 400 opaco de HubSpot). La cobertura (`buildCoverageReport`, comparación local) se alinea con §58 (entradas
+por `name`); si quedara alguna comparación por id, se ajusta en la implementación.
+
+**42.6 Alcance y relación.** SPEC-0008 §42 + servicio de formularios. Análogo a §41 y SPEC-0006 §58 (id no estable →
+identificador estable + resolución por entorno). Requiere rebuild app/MCP; typecheck/suite en la máquina del usuario +
+validación funcional (un formulario con un campo sobre un objeto custom: aplicar en sandbox y en producción sin error).

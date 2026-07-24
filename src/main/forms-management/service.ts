@@ -29,6 +29,7 @@ import type {
 import type { DataOrigin, PropertyEntry } from '@shared/types/properties';
 import type { SubscriptionType } from '@shared/types/forms';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
+import type { SchemasApi } from '../connectors/hubspot/schemas';
 import type { FormsApi } from '../connectors/hubspot/forms';
 import { hubspotErrorMessage as sharedHubspotErrorMessage } from '../connectors/hubspot/errors';
 import type { SubscriptionsApi } from '../connectors/hubspot/subscriptions';
@@ -56,6 +57,7 @@ export interface FormServiceDeps {
   entriesFor: (projectId: string) => PropertyEntry[];
   originsFor: (projectId: string) => DataOrigin[];
   activeEnvironment: (projectId: string) => HubSpotEnvironment;
+  schemasApiFor: (projectId: string) => SchemasApi;
   newId: () => string;
   now: () => string;
 }
@@ -129,6 +131,64 @@ export function createFormService(deps: FormServiceDeps) {
 
   function listMappings(projectId: string): FormEnvMapping[] {
     return deps.store.get(projectId).mappings;
+  }
+
+  // SPEC-0008 §42: los campos sobre objetos custom llevan el `name` (o un id de otro entorno); al
+  // aplicar se resuelve el objectTypeId del entorno destino. Los estándar (`0-*`) pasan tal cual.
+  const objectTypeCache = new Map<string, string>();
+
+  async function resolveFieldObjectTypeId(
+    projectId: string,
+    objectTypeId: string,
+    environment: HubSpotEnvironment,
+  ): Promise<string> {
+    if (/^0-\d+$/.test(objectTypeId)) return objectTypeId;
+    const cacheKey = `${projectId}|${environment}|${objectTypeId}`;
+    const cached = objectTypeCache.get(cacheKey);
+    if (cached) return cached;
+    const remotes = await deps.schemasApiFor(projectId).listSchemas(environment);
+    const match = remotes.find((r) => r.name === objectTypeId || r.objectTypeId === objectTypeId);
+    if (!match) {
+      throw new Error(
+        `El objeto custom «${objectTypeId}» no existe en ${environment}; créalo primero.`,
+      );
+    }
+    objectTypeCache.set(cacheKey, match.objectTypeId);
+    return match.objectTypeId;
+  }
+
+  /** Reescribe el objectTypeId de cada campo del payload al del entorno destino (§42). */
+  async function resolveFieldObjectTypes(
+    projectId: string,
+    payload: Record<string, unknown>,
+    environment: HubSpotEnvironment,
+  ): Promise<Record<string, unknown>> {
+    const groups = payload.fieldGroups as
+      | Array<{ fields?: Array<Record<string, unknown>> }>
+      | undefined;
+    if (!groups) return payload;
+    const fieldGroups = await Promise.all(
+      groups.map(async (group) => ({
+        ...group,
+        fields: group.fields
+          ? await Promise.all(
+              group.fields.map(async (field) =>
+                typeof field.objectTypeId === 'string'
+                  ? {
+                      ...field,
+                      objectTypeId: await resolveFieldObjectTypeId(
+                        projectId,
+                        field.objectTypeId,
+                        environment,
+                      ),
+                    }
+                  : field,
+              ),
+            )
+          : group.fields,
+      })),
+    );
+    return { ...payload, fieldGroups };
   }
 
   function listForms(input: FormsListInput): HubSpotForm[] {
@@ -363,8 +423,9 @@ export function createFormService(deps: FormServiceDeps) {
           change.payload as Record<string, unknown>,
         );
         if ('error' in ready) return { success: false, error: ready.error };
+        const resolved = await resolveFieldObjectTypes(input.projectId, ready.payload, env);
         const response = await api.createForm(
-          enforceGroupSize(ensureRequiredFormFields(ready.payload, deps.now())),
+          enforceGroupSize(ensureRequiredFormFields(resolved, deps.now())),
           env,
         );
         const data = response.data as { id?: string };
@@ -394,9 +455,10 @@ export function createFormService(deps: FormServiceDeps) {
           if ('error' in ready) return { success: false, error: ready.error };
           payload = ready.payload;
         }
+        const resolved = await resolveFieldObjectTypes(input.projectId, payload, env);
         await api.patchForm(
           targetId,
-          enforceGroupSize(ensureRequiredFormFields(payload, deps.now())),
+          enforceGroupSize(ensureRequiredFormFields(resolved, deps.now())),
           env,
         );
       }

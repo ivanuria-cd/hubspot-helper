@@ -72,6 +72,7 @@ function makeService(apiOverrides: Partial<FormsApi> = {}, seedForms: HubSpotFor
     entriesFor: () => entries,
     originsFor: () => origins,
     activeEnvironment: () => 'sandbox',
+    schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
     newId: () => `id-${++counter}`,
     now: () => '2026-06-16T00:00:00Z',
   });
@@ -476,5 +477,56 @@ describe('FormService', () => {
     });
     expect(result.success).toBe(true);
     expect(patchForm).toHaveBeenCalledWith('f1-prod', expect.anything(), 'production');
+  });
+
+  it('§42: resuelve el objectTypeId de campos sobre objeto custom al aplicar', async () => {
+    let n = 0;
+    const createForm = vi.fn((_payload: unknown, _environment: string) =>
+      Promise.resolve({ status: 201, data: { id: 'new-form' } }),
+    );
+    const api: FormsApi = {
+      listForms: vi.fn(() => Promise.resolve([])),
+      getForm: vi.fn(() => Promise.resolve(form('x', []))),
+      createForm,
+      patchForm: vi.fn(() => Promise.resolve({ status: 200, data: {} })),
+      getConsentTemplate: vi.fn(() => Promise.resolve(null)),
+      listLegacyForms: vi.fn(() => Promise.resolve([])),
+    };
+    const service = createFormService({
+      store: createMemoryFormsStore(),
+      formsApiFor: () => api,
+      subscriptionsApiFor: () => ({ listDefinitions: vi.fn(() => Promise.resolve([])) }),
+      entriesFor: () => entries,
+      originsFor: () => origins,
+      activeEnvironment: () => 'production',
+      schemasApiFor: () =>
+        ({
+          listSchemas: vi.fn(() => Promise.resolve([{ objectTypeId: '2-prod', name: 'ballenas' }])),
+        }) as never,
+      newId: () => `id-${(n += 1)}`,
+      now: () => '2026-06-16T00:00:00Z',
+    });
+    const change = service.createDefinition({
+      projectId: 'p1',
+      definition: {
+        name: 'F',
+        originIds: [],
+        objectType: 'ballenas', // objeto custom referenciado por name
+        fields: [
+          {
+            hubspotName: 'peso',
+            label: 'Peso',
+            fieldType: 'number',
+            required: false,
+            hidden: false,
+          },
+        ],
+      },
+    });
+    await service.applyChange({ projectId: 'p1', changeId: change.id, environment: 'production' });
+    const payload = createForm.mock.calls[0]?.[0] as unknown as {
+      fieldGroups: Array<{ fields: Array<{ objectTypeId: string }> }>;
+    };
+    expect(payload.fieldGroups[0]!.fields[0]!.objectTypeId).toBe('2-prod');
   });
 });

@@ -37,6 +37,7 @@ function setup() {
     entriesFor: () => [],
     originsFor: () => origins,
     activeEnvironment: () => 'sandbox',
+    schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
     newId: () => `id-${(counter += 1)}`,
     now: () => '2026-07-02T00:00:00.000Z',
   });

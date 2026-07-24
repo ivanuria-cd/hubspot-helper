@@ -3,6 +3,7 @@ import { createFormService, type FormService } from './service';
 import { ElectronFormsStore } from './store';
 import { createFormsApi } from '../connectors/hubspot/forms';
 import { createSubscriptionsApi } from '../connectors/hubspot/subscriptions';
+import { createSchemasApi } from '../connectors/hubspot/schemas';
 import { ElectronPropertyStore } from '../property-management/store';
 import type { HubSpotConnector } from '../connectors/hubspot';
 
@@ -21,6 +22,7 @@ export function createElectronFormService(deps: ElectronFormServiceDeps): FormSe
     originsFor: (projectId) => propertyStore.get(projectId).origins,
     activeEnvironment: (projectId) =>
       deps.hubspot.getStatus(projectId)?.activeEnvironment ?? 'production',
+    schemasApiFor: (projectId) => createSchemasApi({ request, projectId }),
     newId: () => randomUUID(),
     now: () => new Date().toISOString(),
   });
