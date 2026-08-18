@@ -38,6 +38,8 @@ function setup() {
     originsFor: () => origins,
     activeEnvironment: () => 'sandbox',
     schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
+    propertiesApiFor: () =>
+      ({ listProperties: vi.fn(() => Promise.reject(new Error('n/a'))) }) as never,
     newId: () => `id-${(counter += 1)}`,
     now: () => '2026-07-02T00:00:00.000Z',
   });

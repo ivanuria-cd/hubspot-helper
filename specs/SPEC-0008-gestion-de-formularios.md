@@ -1134,3 +1134,45 @@ por `name`); si quedara alguna comparación por id, se ajusta en la implementaci
 **42.6 Alcance y relación.** SPEC-0008 §42 + servicio de formularios. Análogo a §41 y SPEC-0006 §58 (id no estable →
 identificador estable + resolución por entorno). Requiere rebuild app/MCP; typecheck/suite en la máquina del usuario +
 validación funcional (un formulario con un campo sobre un objeto custom: aplicar en sandbox y en producción sin error).
+
+## 43. Validación previa de los campos contra el portal destino (PROPUESTO — pendiente de validación, 2026-07-24)
+
+**43.1 Síntoma (reportado 2026-07-24).** Al aplicar un `create_form` en un entorno, HubSpot responde «internal error»
+(datos inválidos) sin más detalle. Casos reales: «Aficiones» (aplicado OK en producción, falla en sandbox) y «kk».
+
+**43.2 Causa.** Los formularios incluyen campos sobre **propiedades que no existen en el portal destino** (o cuyo tipo
+no admite ese `fieldType`). Ejemplos: `hobby`, `hobbies_description` (Aficiones) y `degree`, `bakery_favorite_cake`,
+`bakery_gluten_free`, `bakery_loyalty_points`, `bakery_avg_ticket` (kk) son propiedades **custom de contacts**: existen
+en un portal y no en el otro. La Forms API no dice qué campo falla: devuelve «internal error», que la app propaga tal
+cual. No es un defecto de la app (el payload es correcto), pero el diagnóstico es opaco para el usuario.
+
+**43.3 Decisión.** Antes de aplicar un cambio de formulario, **verificar que las propiedades de sus campos existen en el
+entorno destino** y, si falta alguna, abortar con un error claro que las liste, en vez de enviar la petición y devolver
+«internal error». Verificación local (una llamada de lectura por objeto), sin escribir nada.
+
+**43.4 Implementación (`forms-management/service.ts`, `applyChange`).** Tras resolver los `objectTypeId` de los campos
+(§42) y antes de `createForm`/`patchForm`:
+
+1. Agrupar los campos del payload por `objectTypeId` resuelto.
+2. Por cada objeto, `propertiesApiFor(projectId).listProperties(objectType, environment)` (nueva dep en el servicio de
+   formularios, ya usada por propiedades) y comparar con los `name` de los campos.
+3. Si faltan → `{ success: false, error: 'Faltan propiedades en {entorno}: a, b, c. Créalas antes de aplicar el
+formulario.' }` (i18n en la UI vía el mensaje del servicio, como el resto de errores de HubSpot).
+4. Cachear el listado por `(projectId, environment, objectType)` durante la operación.
+
+**43.5 Casos límite.** Solo se valida la **existencia** de la propiedad (no la compatibilidad `fieldType`↔`type`, que
+requeriría replicar el mapeo de HubSpot; un `dropdown` sobre una propiedad no-enumeration seguiría dando el error de
+HubSpot, ahora con el resto de campos ya descartados). Si el listado de propiedades falla (permisos), se continúa sin
+bloquear (best-effort: no empeorar el flujo actual). `add_fields`/`update_form` se validan igual que `create_form`.
+
+**43.6 Relación con la cobertura.** Es distinto de `forms_coverage` (que compara el formulario con las entradas del mapa
+de propiedades): aquí se compara contra el **portal destino** en el momento de aplicar. Complementario, no sustitutivo.
+
+**43.7 Tests.** `forms-management/service.spec`: aplicar con una propiedad ausente en el entorno destino → falla sin
+llamar a `createForm`/`patchForm` y el error lista la propiedad; con todas presentes → aplica con normalidad; si
+`listProperties` lanza → se aplica igual (best-effort).
+
+**43.8 Alcance.** `forms-management/service.ts` (validación previa + dep `propertiesApiFor`), `forms-management/index.ts`
+(inyección), specs de formularios. Sin cambios de tipo, IPC ni UI (el error se muestra por el Snackbar existente).
+Requiere rebuild app/MCP; typecheck/suite en la máquina del usuario + validación funcional (aplicar «kk» en el entorno
+donde falten las propiedades: debe listarlas en vez de «internal error»).

@@ -73,6 +73,8 @@ function makeService(apiOverrides: Partial<FormsApi> = {}, seedForms: HubSpotFor
     originsFor: () => origins,
     activeEnvironment: () => 'sandbox',
     schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
+    propertiesApiFor: () =>
+      ({ listProperties: vi.fn(() => Promise.reject(new Error('n/a'))) }) as never,
     newId: () => `id-${++counter}`,
     now: () => '2026-06-16T00:00:00Z',
   });
@@ -503,6 +505,8 @@ describe('FormService', () => {
         ({
           listSchemas: vi.fn(() => Promise.resolve([{ objectTypeId: '2-prod', name: 'ballenas' }])),
         }) as never,
+      propertiesApiFor: () =>
+        ({ listProperties: vi.fn(() => Promise.reject(new Error('n/a'))) }) as never,
       newId: () => `id-${(n += 1)}`,
       now: () => '2026-06-16T00:00:00Z',
     });
@@ -528,5 +532,68 @@ describe('FormService', () => {
       fieldGroups: Array<{ fields: Array<{ objectTypeId: string }> }>;
     };
     expect(payload.fieldGroups[0]!.fields[0]!.objectTypeId).toBe('2-prod');
+  });
+
+  it('§43: no aplica si faltan propiedades en el entorno destino y las lista', async () => {
+    let n = 0;
+    const createForm = vi.fn((_payload: unknown, _environment: string) =>
+      Promise.resolve({ status: 201, data: { id: 'new-form' } }),
+    );
+    const api: FormsApi = {
+      listForms: vi.fn(() => Promise.resolve([])),
+      getForm: vi.fn(() => Promise.resolve(form('x', []))),
+      createForm,
+      patchForm: vi.fn(() => Promise.resolve({ status: 200, data: {} })),
+      getConsentTemplate: vi.fn(() => Promise.resolve(null)),
+      listLegacyForms: vi.fn(() => Promise.resolve([])),
+    };
+    const service = createFormService({
+      store: createMemoryFormsStore(),
+      formsApiFor: () => api,
+      subscriptionsApiFor: () => ({ listDefinitions: vi.fn(() => Promise.resolve([])) }),
+      entriesFor: () => entries,
+      originsFor: () => origins,
+      activeEnvironment: () => 'sandbox',
+      schemasApiFor: () => ({ listSchemas: vi.fn(() => Promise.resolve([])) }) as never,
+      // El portal solo tiene `email`; `hobby` no existe.
+      propertiesApiFor: () =>
+        ({
+          listProperties: vi.fn(() => Promise.resolve([{ name: 'email' }])),
+        }) as never,
+      newId: () => `id-${(n += 1)}`,
+      now: () => '2026-06-16T00:00:00Z',
+    });
+    const change = service.createDefinition({
+      projectId: 'p1',
+      definition: {
+        name: 'F',
+        originIds: [],
+        objectType: 'contacts',
+        fields: [
+          {
+            hubspotName: 'email',
+            label: 'Email',
+            fieldType: 'email',
+            required: false,
+            hidden: false,
+          },
+          {
+            hubspotName: 'hobby',
+            label: 'Hobby',
+            fieldType: 'dropdown',
+            required: false,
+            hidden: false,
+          },
+        ],
+      },
+    });
+    const result = await service.applyChange({
+      projectId: 'p1',
+      changeId: change.id,
+      environment: 'sandbox',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('hobby');
+    expect(createForm).not.toHaveBeenCalled();
   });
 });

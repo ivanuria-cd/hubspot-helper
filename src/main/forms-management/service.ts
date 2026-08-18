@@ -30,6 +30,7 @@ import type { DataOrigin, PropertyEntry } from '@shared/types/properties';
 import type { SubscriptionType } from '@shared/types/forms';
 import type { HubSpotEnvironment } from '@shared/types/hubspot';
 import type { SchemasApi } from '../connectors/hubspot/schemas';
+import type { PropertiesApi } from '../connectors/hubspot/properties';
 import type { FormsApi } from '../connectors/hubspot/forms';
 import { hubspotErrorMessage as sharedHubspotErrorMessage } from '../connectors/hubspot/errors';
 import type { SubscriptionsApi } from '../connectors/hubspot/subscriptions';
@@ -58,6 +59,7 @@ export interface FormServiceDeps {
   originsFor: (projectId: string) => DataOrigin[];
   activeEnvironment: (projectId: string) => HubSpotEnvironment;
   schemasApiFor: (projectId: string) => SchemasApi;
+  propertiesApiFor: (projectId: string) => PropertiesApi;
   newId: () => string;
   now: () => string;
 }
@@ -155,6 +157,43 @@ export function createFormService(deps: FormServiceDeps) {
     }
     objectTypeCache.set(cacheKey, match.objectTypeId);
     return match.objectTypeId;
+  }
+
+  /**
+   * SPEC-0008 §43: comprueba que las propiedades de los campos existen en el entorno destino.
+   * La Forms API devuelve «internal error» sin decir qué campo falla; validar antes permite
+   * listar las que faltan. Best-effort: si el listado falla (permisos), no bloquea el apply.
+   */
+  async function missingProperties(
+    projectId: string,
+    payload: Record<string, unknown>,
+    environment: HubSpotEnvironment,
+  ): Promise<string[]> {
+    const groups = payload.fieldGroups as
+      | Array<{ fields?: Array<{ objectTypeId?: string; name?: string }> }>
+      | undefined;
+    if (!groups) return [];
+    const byObject = new Map<string, Set<string>>();
+    for (const group of groups) {
+      for (const field of group.fields ?? []) {
+        if (!field?.name || !field.objectTypeId) continue;
+        const set = byObject.get(field.objectTypeId) ?? new Set<string>();
+        set.add(field.name);
+        byObject.set(field.objectTypeId, set);
+      }
+    }
+    const api = deps.propertiesApiFor(projectId);
+    const missing: string[] = [];
+    for (const [objectType, names] of byObject) {
+      try {
+        const remotes = await api.listProperties(objectType, environment);
+        const known = new Set(remotes.map((r) => r.name));
+        for (const name of names) if (!known.has(name)) missing.push(name);
+      } catch {
+        // Sin permisos de lectura: no se bloquea el apply (comportamiento previo).
+      }
+    }
+    return missing;
   }
 
   /** Reescribe el objectTypeId de cada campo del payload al del entorno destino (§42). */
@@ -424,6 +463,13 @@ export function createFormService(deps: FormServiceDeps) {
         );
         if ('error' in ready) return { success: false, error: ready.error };
         const resolved = await resolveFieldObjectTypes(input.projectId, ready.payload, env);
+        const missing = await missingProperties(input.projectId, resolved, env);
+        if (missing.length > 0) {
+          return {
+            success: false,
+            error: `Faltan propiedades en ${env}: ${missing.join(', ')}. Créalas antes de aplicar el formulario.`,
+          };
+        }
         const response = await api.createForm(
           enforceGroupSize(ensureRequiredFormFields(resolved, deps.now())),
           env,
@@ -456,6 +502,13 @@ export function createFormService(deps: FormServiceDeps) {
           payload = ready.payload;
         }
         const resolved = await resolveFieldObjectTypes(input.projectId, payload, env);
+        const missing = await missingProperties(input.projectId, resolved, env);
+        if (missing.length > 0) {
+          return {
+            success: false,
+            error: `Faltan propiedades en ${env}: ${missing.join(', ')}. Créalas antes de aplicar el formulario.`,
+          };
+        }
         await api.patchForm(
           targetId,
           enforceGroupSize(ensureRequiredFormFields(resolved, deps.now())),
