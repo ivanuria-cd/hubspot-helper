@@ -19,15 +19,15 @@ jobs:
   release:
     strategy:
       fail-fast: false
-      # En serie: evita la carrera del draft del release entre los dos jobs.
+      # En serie: evita la carrera del release entre los dos jobs.
       max-parallel: 1
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
@@ -47,3 +47,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Sin firma: evita que electron-builder intente firmar y falle.
           CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      # SPEC-0017 §4: un release ausente, en borrador o sin metadatos del updater debe fallar el job.
+      - name: Verify release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+          if [ -z "$tag" ]; then tag="v$(node -p "require('./package.json').version")"; fi
+          asset="latest.yml"
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then asset="latest-mac.yml"; fi
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" > release.json
+          node -e "
+            const r = require('./release.json');
+            const [tag, asset] = process.argv.slice(1);
+            if (!r.id) { console.error('No hay release para el tag ' + tag + ': ' + (r.message || 'desconocido')); process.exit(1); }
+            if (r.draft) { console.error('El release ' + tag + ' esta en borrador; electron-updater no lo vera.'); process.exit(1); }
+            const names = (r.assets || []).map((a) => a.name);
+            if (!names.includes(asset)) { console.error('Falta ' + asset + ' en el release ' + tag + '. Assets: ' + (names.join(', ') || 'ninguno')); process.exit(1); }
+            console.log('Release ' + tag + ' publicado con ' + asset);
+          " "$tag" "$asset"

@@ -58,6 +58,7 @@ _(Descartada la Opción B — Windows local + macOS en Actions — por requerir 
 - Los dos runs de `release.yml` (`v1.0.0` el 2026-07-23, `v1.0.1` el 2026-08-18) terminaron en **success**.
 - El repo `ivanuria-cd/hubspot-helper` es **público** y `GET /repos/.../releases` devuelve **lista vacía**; la pestaña _Releases_ tampoco muestra ningún release ni borrador.
 - `https://github.com/ivanuria-cd/hubspot-helper/releases/latest/download/latest.yml` → **404**.
+- `package-lock.json` seguía en `1.0.0` mientras `package.json` iba por `1.0.1`: el bump de versión no se estaba propagando al lockfile.
 - El log del job `windows-latest` acaba en `creating GitHub release  reason=release doesn't exist tag=v1.0.1 version=1.0.1`, tras `uploading` del `.exe` y del `.blockmap`. **No hay subida de `latest.yml`** ni confirmación de release creado, y el paso termina con éxito.
 
 **Causas identificadas:**
@@ -70,6 +71,8 @@ _(Descartada la Opción B — Windows local + macOS en Actions — por requerir 
 - `electron-builder.yml`: `publish.releaseType: release` → el release nace publicado; se suprime el paso 5 («publicar el borrador a mano») de `doc/release.md`.
 - `release.yml`: paso final de verificación que consulta la API de releases del repo y **falla** si el release del tag no existe o no contiene `latest.yml` (Windows) / `latest-mac.yml` (macOS). Un release incompleto deja de salir en verde.
 - `release.yml`: `actions/checkout` y `actions/setup-node` a **v5** (el runner ya fuerza Node 24 sobre las v4 y emite aviso de deprecación).
+- El bump de versión incluye **`package-lock.json`** (raíz y `packages[""]`), no solo `package.json`.
+- Se corta la versión **1.0.2** (tag `v1.0.2`). El tag `v1.0.1` queda descartado: su run no dejó release y reutilizarlo obligaría a borrar y recrear el tag.
 - Si tras estos cambios la subida de `latest.yml` sigue sin producirse, el fallo del paso de verificación dará el diagnóstico en el propio run.
 
 ---
@@ -106,7 +109,8 @@ No aplica — infraestructura de build. No añade pantallas ni toca el runtime d
 - **Nuevo (doc de desarrollo):** `doc/release.md` — cómo cortar una versión.
 - **Modificado (2026-08-18):** `electron-builder.yml` — `publish.releaseType: release`.
 - **Modificado (2026-08-18):** `.github/workflows/release.yml` — actions v5 + paso de verificación.
-- **Modificado (2026-08-18):** `doc/release.md` — se elimina el paso de publicación manual del borrador.
+- **Modificado (2026-08-18):** `doc/release.md` — se elimina el paso de publicación manual del borrador y se documenta la verificación.
+- **Modificado (2026-08-18):** `package.json` y `package-lock.json` — versión `1.0.2`.
 
 ---
 
@@ -125,7 +129,8 @@ No aplica — infraestructura de build. No añade pantallas ni toca el runtime d
 5. **(2026-08-18) `electron-builder.yml`**: añadir `releaseType: release` bajo `publish`.
 6. **(2026-08-18) `release.yml`**: subir `actions/checkout` y `actions/setup-node` a `v5`.
 7. **(2026-08-18) `release.yml`**: paso final `Verify release assets`, por SO, que consulta `releases/tags/<tag>` y falla si no hay release publicado o falta el fichero de metadatos del updater. En `workflow_dispatch` (sin tag) el paso se resuelve contra `v<version de package.json>`.
-8. **(2026-08-18) `doc/release.md`**: eliminar el paso «publicar el borrador manualmente» y documentar el paso de verificación.
+8. **(2026-08-18) `doc/release.md`**: eliminar el paso «publicar el borrador manualmente», documentar el paso de verificación y el bump del lockfile.
+9. **(2026-08-18) Bump a `1.0.2`**: `package.json` y `package-lock.json` (raíz y `packages[""]`); tag `v1.0.2`.
 
 > **Arquitectura del `.dmg`:** `macos-latest` es Apple Silicon (arm64), por lo que el `.dmg` sale **arm64**. No corre nativo en Macs Intel. Si se necesita cobertura Intel/universal se ajustará el target (`--x64`/`--universal`) en una iteración posterior; se documenta en `doc/release.md`.
 
@@ -178,3 +183,4 @@ No genera tutorial de `doc/tutoriales/` (esos son para el usuario final de la ap
 - [ ] Los instaladores arrancan la app (smoke) en cada plataforma.
 - [ ] El auto-updater detecta la versión publicada.
 - [ ] `doc/release.md` creado y sin el paso de publicación manual.
+- [ ] `package.json` y `package-lock.json` comparten la misma `version` y coinciden con el tag.

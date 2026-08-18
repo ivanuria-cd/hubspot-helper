@@ -12,6 +12,8 @@ publish:
   provider: github
   owner: ivanuria-cd
   repo: hubspot-helper
+  # SPEC-0017 §2 (iteracion 2026-08-18): publicado, no borrador; electron-updater ignora los drafts.
+  releaseType: release
 mac:
   target: dmg
   category: public.app-category.productivity
