@@ -67,6 +67,16 @@ describe('EntryPanel — descripción', () => {
   });
 });
 
+describe('EntryPanel — contención del texto (§58)', () => {
+  it('el título permite romper un nombre largo sin espacios', () => {
+    const entry = makeEntry();
+    entry.name = 'LW.unsubscribed_from_marketing_emails';
+    renderPanel(entry);
+    const title = screen.getByText('LW.unsubscribed_from_marketing_emails');
+    expect(getComputedStyle(title).overflowWrap).toBe('anywhere');
+  });
+});
+
 describe('EntryPanel — formField (§46)', () => {
   function withFormField(formField?: boolean): PropertyEntry {
     const e = makeEntry();

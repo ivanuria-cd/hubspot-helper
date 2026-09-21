@@ -74,30 +74,38 @@ export function EntryPanel({
   return (
     <Drawer anchor="right" open={Boolean(entry)} onClose={onClose}>
       <Box
-        sx={{ width: SIDE_PANEL_WIDTH, p: 3 }}
+        sx={{ width: SIDE_PANEL_WIDTH, maxWidth: '100vw', p: 3, overflowX: 'hidden' }}
         role="region"
         aria-label={t('properties.panel.definition')}
       >
         {entry ? (
           <>
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <Typography variant="h6" sx={{ flexGrow: 1 }}>
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+              <Typography variant="h6" sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                 {entry.name}
               </Typography>
-              <StatusBadge status={entry.hubspotStatus} />
+              <Box sx={{ flexShrink: 0 }}>
+                <StatusBadge status={entry.hubspotStatus} />
+              </Box>
               <IconButton
                 aria-label={t('properties.wizard.editTitle')}
+                sx={{ flexShrink: 0 }}
                 onClick={() => onEdit(entry)}
               >
                 <EditIcon />
               </IconButton>
               <IconButton
                 aria-label={t('properties.panel.delete')}
+                sx={{ flexShrink: 0 }}
                 onClick={() => void handleDelete(entry.id)}
               >
                 <DeleteIcon />
               </IconButton>
-              <IconButton aria-label={t('properties.panel.close')} onClick={onClose}>
+              <IconButton
+                aria-label={t('properties.panel.close')}
+                sx={{ flexShrink: 0 }}
+                onClick={onClose}
+              >
                 <CloseIcon />
               </IconButton>
             </Stack>
@@ -112,7 +120,7 @@ export function EntryPanel({
             <Typography variant="caption" color="text.primary">
               {t('properties.entry.dest')}
             </Typography>
-            <Typography variant="body2">
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
               {destName(entry)}
               {entry.hubspotProperty.mode === 'new' ? ` (${t('properties.wizard.new')})` : ''}
             </Typography>
@@ -163,6 +171,8 @@ export function EntryPanel({
                     <ListItemText
                       primary={`${originName.get(source.originId) ?? source.originId} · ${source.sourceField}`}
                       secondary={`${t('properties.wizard.kind')}: ${t(`properties.kinds.${source.definition.kind}`)}`}
+                      primaryTypographyProps={{ sx: { overflowWrap: 'anywhere' } }}
+                      secondaryTypographyProps={{ sx: { overflowWrap: 'anywhere' } }}
                     />
                   </ListItem>
                 ))}
@@ -189,7 +199,12 @@ export function EntryPanel({
                         startIcon={<CheckCircleIcon />}
                         disabled={busy}
                         onClick={() => setConfirm(change)}
-                        sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
+                        sx={{
+                          justifyContent: 'flex-start',
+                          textTransform: 'none',
+                          textAlign: 'left',
+                          overflowWrap: 'anywhere',
+                        }}
                       >
                         {change.summary}
                       </Button>
@@ -214,7 +229,9 @@ export function EntryPanel({
       <Dialog open={Boolean(confirm)} onClose={() => setConfirm(null)}>
         <DialogTitle>{t('properties.panel.applyTitle')}</DialogTitle>
         <DialogContent>
-          <DialogContentText sx={{ mb: 1 }}>{confirm?.summary}</DialogContentText>
+          <DialogContentText sx={{ mb: 1, overflowWrap: 'anywhere' }}>
+            {confirm?.summary}
+          </DialogContentText>
           <DialogContentText variant="body2">{t('properties.panel.applyHint')}</DialogContentText>
         </DialogContent>
         <DialogActions>

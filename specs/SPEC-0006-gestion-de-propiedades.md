@@ -2750,3 +2750,28 @@ id→name), fixtures. Reescritura con validación humana donde cambie el contrat
 (id no estable → identificador estable + resolución por entorno). Requiere rebuild app/MCP; typecheck/suite en la
 máquina del usuario + validación funcional (una propiedad sobre un objeto custom: sincronizar y aplicar en ambos
 entornos sin el error).
+
+## 59. Contención del texto en el panel de entrada (IMPLEMENTADO, 2026-09-21)
+
+**59.1 Problema.** `EntryPanel` fija el ancho del `Drawer` en `SIDE_PANEL_WIDTH` (440), pero ningún texto podía romper
+palabra. Con nombres largos sin espacios (`LW.unsubscribed_from_marketing_emails`) el `Typography` del título, que es
+`flexGrow: 1` sin `minWidth: 0`, crecía por encima del contenedor, empujaba fuera el `StatusBadge` y los `IconButton`
+de la cabecera y el paper mostraba barra de scroll horizontal.
+
+**59.2 Cambios.** Solo estilos; sin lógica, sin props nuevas y sin claves i18n nuevas.
+
+- `Box` raíz: `maxWidth: '100vw'` y `overflowX: 'hidden'` junto al `width` existente.
+- Cabecera: `minWidth: 0` en la `Stack`; título con `minWidth: 0` + `overflowWrap: 'anywhere'`; `StatusBadge` envuelto
+  en un `Box` con `flexShrink: 0` y `flexShrink: 0` en los tres `IconButton`.
+- Valor de la propiedad destino (`destName`): `overflowWrap: 'anywhere'`.
+- Orígenes: `primaryTypographyProps`/`secondaryTypographyProps` con `overflowWrap: 'anywhere'`.
+- Botones de cambio pendiente: `textAlign: 'left'` + `overflowWrap: 'anywhere'` (el `justifyContent: 'flex-start'`
+  previo no afectaba al texto ya envuelto, que se veía centrado a dos líneas).
+- `DialogContentText` del diálogo de aplicar: `overflowWrap: 'anywhere'`.
+
+**59.3 Fuera de alcance.** No cambia `SIDE_PANEL_WIDTH` (SPEC-0002 §14) ni los paneles equivalentes de Objetos
+(SPEC-0007) y Formularios (SPEC-0008); si reaparece allí, se aborda en su SPEC con este mismo patrón.
+
+**59.4 Tests.** `EntryPanel.spec.tsx` — caso «contención del texto»: render con nombre largo sin espacios y
+`overflowWrap: 'anywhere'` computado en el título. 6/6 en verde en sandbox; typecheck/ESLint y comprobación visual en
+la máquina del usuario.
