@@ -247,7 +247,9 @@
   },
   "update": {
     "available": "Versió {{version}} disponible. S'instal·larà en reiniciar.",
-    "downloaded": "Actualització {{version}} a punt. Reinicia per aplicar-la."
+    "downloaded": "Actualització {{version}} a punt. S'instal·larà en tancar l'app.",
+    "restartNow": "Reinicia i instal·la",
+    "later": "Més tard"
   },
   "sections": {
     "placeholder": "Aquesta secció es completarà en un SPEC posterior."
@@ -900,5 +902,14 @@
     "loading": "Carregant…",
     "retry": "Torna-ho a intentar",
     "loadError": "No s'ha pogut carregar la informació."
+  },
+  "changelog": {
+    "title": "Novetats de la versió {{version}}",
+    "close": "Entesos",
+    "v1_0_3": {
+      "i1": "Revisat el desbordament del tauler de propietats",
+      "i2": "Afegit l'avís d'actualització disponible",
+      "i3": "Afegit aquest registre de novetats"
+    }
   }
 }

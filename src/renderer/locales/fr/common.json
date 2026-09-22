@@ -252,7 +252,9 @@
   },
   "update": {
     "available": "Version {{version}} disponible. Elle sera installée au redémarrage.",
-    "downloaded": "Mise à jour {{version}} prête. Redémarrez pour l'appliquer."
+    "downloaded": "Mise à jour {{version}} prête. Elle s'installera à la fermeture de l'application.",
+    "restartNow": "Redémarrer et installer",
+    "later": "Plus tard"
   },
   "sections": {
     "placeholder": "Cette section sera complétée dans un SPEC ultérieur."
@@ -900,5 +902,14 @@
     "configure": "Configurer HubSpot",
     "loading": "Chargement du CRM…",
     "error": "Impossible de charger l'état du CRM."
+  },
+  "changelog": {
+    "title": "Nouveautés de la version {{version}}",
+    "close": "Compris",
+    "v1_0_3": {
+      "i1": "Correction du débordement du panneau des propriétés",
+      "i2": "Ajout de l'avis de mise à jour disponible",
+      "i3": "Ajout de ce journal des nouveautés"
+    }
   }
 }

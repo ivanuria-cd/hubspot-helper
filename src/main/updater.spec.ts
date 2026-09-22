@@ -8,6 +8,7 @@ const { updaterMock } = vi.hoisted(() => {
     autoDownload: false,
     autoInstallOnAppQuit: false,
     checkForUpdates: vi.fn().mockResolvedValue(undefined),
+    quitAndInstall: vi.fn(),
     on(event: string, callback: (...args: unknown[]) => void) {
       handlers[event] = callback;
       return mock;
@@ -24,7 +25,7 @@ const { updaterMock } = vi.hoisted(() => {
 
 vi.mock('electron-updater', () => ({ autoUpdater: updaterMock }));
 
-import { registerUpdaterEvents, emitStatus, checkForUpdates } from './updater';
+import { registerUpdaterEvents, emitStatus, checkForUpdates, quitAndInstall } from './updater';
 
 function fakeWindow() {
   const send = vi.fn();
@@ -83,5 +84,11 @@ describe('updater — eventos IPC', () => {
     expect(updaterMock.autoDownload).toBe(true);
     checkForUpdates();
     expect(updaterMock.checkForUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  it('quitAndInstall instala mostrando el instalador y relanzando la app (§12)', () => {
+    updaterMock.quitAndInstall.mockClear();
+    quitAndInstall();
+    expect(updaterMock.quitAndInstall).toHaveBeenCalledWith(false, true);
   });
 });

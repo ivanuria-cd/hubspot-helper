@@ -252,7 +252,9 @@
   },
   "update": {
     "available": "Versión {{version}} disponible. Se instalará al reiniciar.",
-    "downloaded": "Actualización {{version}} lista. Reinicia para aplicarla."
+    "downloaded": "Actualización {{version}} lista. Se instalará al cerrar la app.",
+    "restartNow": "Reiniciar e instalar",
+    "later": "Más tarde"
   },
   "sections": {
     "placeholder": "Esta sección se completará en un SPEC posterior."
@@ -901,5 +903,14 @@
     "loading": "Cargando CRM…",
     "error": "No se pudo cargar el estado del CRM."
   },
-  "_fallbackProbe": "valor por defecto (es)"
+  "_fallbackProbe": "valor por defecto (es)",
+  "changelog": {
+    "title": "Novedades de la versión {{version}}",
+    "close": "Entendido",
+    "v1_0_3": {
+      "i1": "Revisado el desbordamiento del panel de propiedades",
+      "i2": "Añadido el aviso de actualización disponible",
+      "i3": "Añadido este registro de novedades"
+    }
+  }
 }

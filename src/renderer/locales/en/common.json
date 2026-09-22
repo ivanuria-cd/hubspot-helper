@@ -247,7 +247,9 @@
   },
   "update": {
     "available": "Version {{version}} available. It will install on restart.",
-    "downloaded": "Update {{version}} ready. Restart to apply it."
+    "downloaded": "Update {{version}} ready. It will install when you close the app.",
+    "restartNow": "Restart and install",
+    "later": "Later"
   },
   "sections": {
     "placeholder": "This section will be completed in a later SPEC."
@@ -900,5 +902,14 @@
     "loading": "Loading…",
     "retry": "Retry",
     "loadError": "The information could not be loaded."
+  },
+  "changelog": {
+    "title": "What's new in version {{version}}",
+    "close": "Got it",
+    "v1_0_3": {
+      "i1": "Fixed overflow in the properties panel",
+      "i2": "Added the update-available notice",
+      "i3": "Added this changelog window"
+    }
   }
 }

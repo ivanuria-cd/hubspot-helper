@@ -4,7 +4,10 @@ import type { GoogleDriveAuthStatus } from '@shared/types/gdrive';
 
 const api: RevOpsApi = {
   getVersion: () => ipcRenderer.invoke(IpcChannels.appGetVersion),
+  getLastSeenVersion: () => ipcRenderer.invoke(IpcChannels.appGetLastSeenVersion),
+  setLastSeenVersion: (version) => ipcRenderer.invoke(IpcChannels.appSetLastSeenVersion, version),
   checkForUpdates: () => ipcRenderer.invoke(IpcChannels.updaterCheck),
+  quitAndInstall: () => ipcRenderer.invoke(IpcChannels.updaterQuitAndInstall),
   onUpdaterStatus: (callback) => {
     const listener = (_event: IpcRendererEvent, status: UpdaterStatus) => callback(status);
     ipcRenderer.on(IpcChannels.updaterStatus, listener);

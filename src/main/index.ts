@@ -1,8 +1,9 @@
-import { app, BrowserWindow, session } from 'electron';
+import { app, BrowserWindow, ipcMain, session } from 'electron';
+import { IpcChannels } from '@shared/types/ipc';
 import { createSectionRegistry } from './project-file';
 import { createMainWindow } from './window';
 import { loadEnv } from './env';
-import { checkForUpdates, registerUpdaterEvents } from './updater';
+import { checkForUpdates, quitAndInstall, registerUpdaterEvents } from './updater';
 import { createElectronProjectsService } from './projects';
 import { createElectronHubSpotConnector } from './connectors/hubspot';
 import { createElectronGoogleDriveConnector } from './connectors/google-drive';
@@ -136,6 +137,13 @@ void app.whenReady().then(() => {
   mcpService = registerIpcHandlers();
   registerUpdaterEvents(() => mainWindow);
 
+  // SPEC-0001 §12: el reinicio para instalar espera al cierre del MCP; si no, el guard de
+  // `before-quit` abortaría el `app.quit()` interno de `quitAndInstall`.
+  ipcMain.handle(IpcChannels.updaterQuitAndInstall, async () => {
+    await shutdownMcp();
+    quitAndInstall();
+  });
+
   mainWindow = createMainWindow();
   checkForUpdates();
   void mcpService.autostart();
@@ -153,15 +161,24 @@ app.on('window-all-closed', () => {
 
 // SPEC-0005 §17: se espera el cierre del servidor MCP antes de salir (antes era fire-and-forget).
 let mcpStopped = false;
+
+/** Para el servidor MCP con tope de 3 s y marca el cierre como hecho. */
+function shutdownMcp(): Promise<void> {
+  if (mcpStopped || !mcpService) {
+    mcpStopped = true;
+    return Promise.resolve();
+  }
+  const done = (): void => {
+    mcpStopped = true;
+  };
+  return Promise.race([
+    mcpService.stop(),
+    new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+  ]).then(done, done);
+}
+
 app.on('before-quit', (event) => {
   if (mcpStopped || !mcpService) return;
   event.preventDefault();
-  const finish = (): void => {
-    mcpStopped = true;
-    app.quit();
-  };
-  Promise.race([mcpService.stop(), new Promise<void>((resolve) => setTimeout(resolve, 3000))]).then(
-    finish,
-    finish,
-  );
+  void shutdownMcp().then(() => app.quit());
 });

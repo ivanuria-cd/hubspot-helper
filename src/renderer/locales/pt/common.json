@@ -252,7 +252,9 @@
   },
   "update": {
     "available": "Versão {{version}} disponível. Será instalada ao reiniciar.",
-    "downloaded": "Atualização {{version}} pronta. Reinicie para a aplicar."
+    "downloaded": "Atualização {{version}} pronta. Será instalada ao fechar a aplicação.",
+    "restartNow": "Reiniciar e instalar",
+    "later": "Mais tarde"
   },
   "sections": {
     "placeholder": "Esta secção será concluída num SPEC posterior."
@@ -900,5 +902,14 @@
     "configure": "Configurar HubSpot",
     "loading": "A carregar CRM…",
     "error": "Não foi possível carregar o estado do CRM."
+  },
+  "changelog": {
+    "title": "Novidades da versão {{version}}",
+    "close": "Entendido",
+    "v1_0_3": {
+      "i1": "Revisto o transbordo do painel de propriedades",
+      "i2": "Adicionado o aviso de atualização disponível",
+      "i3": "Adicionado este registo de novidades"
+    }
   }
 }

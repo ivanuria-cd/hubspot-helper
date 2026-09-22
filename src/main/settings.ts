@@ -7,6 +7,8 @@ import {
 
 interface SettingsSchema {
   language: SupportedLanguage;
+  /** Última versión cuyas novedades ya se mostraron (SPEC-0001 §13). */
+  lastSeenVersion?: string;
 }
 
 const store = new Store<SettingsSchema>({
@@ -22,5 +24,16 @@ export function getLanguage(): SupportedLanguage {
 export function setLanguage(language: SupportedLanguage): void {
   if (isSupportedLanguage(language)) {
     store.set('language', language);
+  }
+}
+
+export function getLastSeenVersion(): string | null {
+  const value = store.get('lastSeenVersion');
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+export function setLastSeenVersion(version: string): void {
+  if (typeof version === 'string' && version.length > 0) {
+    store.set('lastSeenVersion', version);
   }
 }

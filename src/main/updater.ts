@@ -32,3 +32,11 @@ export function checkForUpdates(): void {
   // El handler 'error' propaga cualquier fallo al renderer; aquí solo evitamos rechazos no capturados.
   void autoUpdater.checkForUpdates().catch(() => undefined);
 }
+
+/**
+ * Cierra la app e instala la actualización descargada (SPEC-0001 §12).
+ * `isSilent = false` muestra el instalador; `isForceRunAfter = true` relanza la app al terminar.
+ */
+export function quitAndInstall(): void {
+  autoUpdater.quitAndInstall(false, true);
+}

@@ -125,8 +125,11 @@ import type {
 
 export const IpcChannels = {
   appGetVersion: 'app:get-version',
+  appGetLastSeenVersion: 'app:get-last-seen-version',
+  appSetLastSeenVersion: 'app:set-last-seen-version',
   updaterCheck: 'updater:check',
   updaterStatus: 'updater:status',
+  updaterQuitAndInstall: 'updater:quit-and-install',
   settingsGetLanguage: 'settings:get-language',
   settingsSetLanguage: 'settings:set-language',
   projectsList: 'projects:list',
@@ -233,8 +236,13 @@ export type UpdaterStatus =
 /** API expuesta en `window.api` vía contextBridge. */
 export interface RevOpsApi {
   getVersion(): Promise<string>;
+  /** Última versión cuyas novedades ya se mostraron; `null` en una instalación limpia (SPEC-0001 §13). */
+  getLastSeenVersion(): Promise<string | null>;
+  setLastSeenVersion(version: string): Promise<void>;
   checkForUpdates(): Promise<void>;
   onUpdaterStatus(callback: (status: UpdaterStatus) => void): () => void;
+  /** Cierra la app e instala la actualización ya descargada (SPEC-0001 §12). */
+  quitAndInstall(): Promise<void>;
   getLanguage(): Promise<SupportedLanguage>;
   setLanguage(language: SupportedLanguage): Promise<void>;
   listProjects(): Promise<Project[]>;

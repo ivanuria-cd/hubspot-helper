@@ -246,3 +246,74 @@ de Electron:
 Verificación: ficheros reales sanos (Read directo); el typecheck en sandbox no valida los `.ts` editados por la
 truncación del espejo (patrón conocido) → typecheck en la máquina del usuario. Requiere **rebuild/repackage** para el
 instalador.
+
+## 12. Aviso de actualización y reinicio controlado (IMPLEMENTADO, 2026-09-22)
+
+**12.1 Problema.** `updater.ts` usa `autoDownload = true` + `autoInstallOnAppQuit = true` y no llamaba nunca a
+`quitAndInstall`: la instalación quedaba atada al cierre de la app, sin ninguna acción explícita en el UI. El banner
+solo informaba («Reinicia para aplicarla») y el usuario reportó un cierre sin aviso durante una actualización. Con
+este código nada cierra la app al descargar, así que ese cierre solo se explica por el instalador NSIS ejecutándose
+fuera de la app; se recoge como hipótesis y el cambio lo vuelve irrelevante: reiniciar pasa a ser una decisión
+explícita.
+
+**12.2 Main.** `updater.ts` exporta `quitAndInstall()` → `autoUpdater.quitAndInstall(false, true)` (muestra el
+instalador y relanza la app). Canal `updater:quit-and-install`. `autoInstallOnAppQuit` se mantiene en `true`: con
+«Más tarde», la actualización se instala al cerrar la app.
+
+**12.3 Interacción con el guard de `before-quit`.** SPEC-0005 §17 hace `event.preventDefault()` mientras para el MCP,
+lo que abortaría el `app.quit()` interno de `quitAndInstall`. `index.ts` extrae esa espera a `shutdownMcp()` (tope de
+3 s, marca `mcpStopped`), la reutiliza en `before-quit` y registra el handler del canal como
+`await shutdownMcp(); quitAndInstall();`. El handler vive en `index.ts` —no en `ipc/app-settings.ts`— porque necesita
+`mcpService`.
+
+**12.4 Preload y tipos.** `window.api.quitAndInstall(): Promise<void>`.
+
+**12.5 Renderer.** `UpdateBanner.tsx`: en estado `downloaded`, el `Alert` lleva **«Reiniciar e instalar»**
+(`BusyButton` con spinner mientras se cierra) y **«Más tarde»** (oculta el banner); el fallo del IPC se notifica por
+Snackbar y devuelve el botón a su estado. En `available` el banner sigue siendo informativo y descartable por la «x».
+
+**12.6 i18n.** `update.restartNow` y `update.later` nuevas; `update.downloaded` se reescribe («Se instalará al cerrar
+la app») porque la instrucción de reinicio ya la da el botón. Los 7 locales.
+
+**12.7 Tests.** `updater.spec.ts` — `quitAndInstall` delega con `(false, true)`. `UpdateBanner.spec.tsx` (nuevo) —
+`downloaded` ofrece las dos acciones e invoca `window.api.quitAndInstall`; «Más tarde» oculta sin instalar;
+`available` no muestra acciones; sin actualización no renderiza. Verificación real contra una release en la máquina
+del usuario.
+
+## 13. Ventana de novedades en el primer arranque tras actualizar (IMPLEMENTADO, 2026-09-22)
+
+**13.1 Datos.** `src/renderer/shared/changelog.ts`: `RELEASE_NOTES: Record<string, string[]>` con **claves i18n** por
+versión (`changelog.v<mayor>_<menor>_<parche>.iN`), el helper `releaseNotesFor(version)` y la constante
+`ASSUMED_PREVIOUS_VERSION = '1.0.2'` (§13.3).
+
+**13.2 Persistencia.** `settings.ts` añade `lastSeenVersion` (`getLastSeenVersion` → `string | null`,
+`setLastSeenVersion`) y los canales `app:get-last-seen-version` / `app:set-last-seen-version` en
+`ipc/app-settings.ts`, junto al `app:get-version` existente.
+
+**13.3 Comportamiento.** `ChangelogDialog` se monta en `App` dentro de los providers. Al montar compara
+`getVersion()` con `getLastSeenVersion()`, y **cuando no hay versión registrada asume
+`ASSUMED_PREVIOUS_VERSION` (1.0.2)**: las builds anteriores a §13 no persistían nada, así que su ausencia significa
+«vengo de la última build sin este mecanismo», no «instalación nueva». Sin esa asunción, quien actualizase de 1.0.2 a
+1.0.3 nunca vería las novedades de 1.0.3.
+
+- Versión actual igual a la registrada (o a la asumida) → nada.
+- Versión sin entrada en `RELEASE_NOTES` → registra sin mostrar.
+- En otro caso → muestra el diálogo; al cerrarlo se registra la versión, de modo que no reaparece.
+
+Contrapartida aceptada: una instalación realmente limpia de una versión con novedades las verá una vez.
+
+**13.4 UI.** `Dialog` con `aria-labelledby`, título «Novedades de la versión {{version}}», lista de ítems y botón de
+cierre con `startIcon` (SPEC-0002 §19).
+
+**13.5 i18n.** `changelog.title`, `changelog.close` y los ítems de cada versión, en los 7 locales.
+
+**13.6 Versión 1.0.3.** `package.json` y `package-lock.json` 1.0.2 → 1.0.3. Novedades registradas: desbordamiento del
+panel de propiedades (SPEC-0006 §59), aviso de actualización (§12) y este registro de novedades (§13). La release se
+publica con el tag `v1.0.3` (SPEC-0017).
+
+**13.7 Tests.** `ChangelogDialog.spec.tsx`: muestra los 3 ítems y registra al cerrar; sin versión registrada asume
+1.0.2 y muestra; sin versión registrada estando ya en la asumida no muestra; versión ya vista; versión sin novedades.
+
+**13.8 Fuera de alcance — mantenimiento manual.** Las notas **no** se generan desde los commits ni desde el cuerpo de
+la Release de GitHub, y `release.yml` (SPEC-0017) no se toca. Cada versión nueva añade a mano su entrada en
+`changelog.ts` y sus claves en los 7 locales; el texto del diálogo y el de la Release en GitHub son independientes.

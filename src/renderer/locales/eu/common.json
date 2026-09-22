@@ -247,7 +247,9 @@
   },
   "update": {
     "available": "{{version}} bertsioa eskuragarri. Berrabiaraztean instalatuko da.",
-    "downloaded": "{{version}} eguneraketa prest. Berrabiarazi aplikatzeko."
+    "downloaded": "{{version}} eguneraketa prest. Aplikazioa ixtean instalatuko da.",
+    "restartNow": "Berrabiarazi eta instalatu",
+    "later": "Geroago"
   },
   "sections": {
     "placeholder": "Atal hau geroko SPEC batean osatuko da."
@@ -900,5 +902,14 @@
     "loading": "Kargatzen…",
     "retry": "Saiatu berriro",
     "loadError": "Ezin izan da informazioa kargatu."
+  },
+  "changelog": {
+    "title": "{{version}} bertsioaren nobedadeak",
+    "close": "Ulertuta",
+    "v1_0_3": {
+      "i1": "Propietateen paneleko gainezkatzea zuzenduta",
+      "i2": "Eguneraketa eskuragarriaren abisua gehituta",
+      "i3": "Nobedadeen erregistro hau gehituta"
+    }
   }
 }

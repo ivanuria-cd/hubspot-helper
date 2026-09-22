@@ -7,6 +7,7 @@ import { i18nInstance } from '@renderer/i18n';
 import { createAppRouter } from '@renderer/app/router';
 import { useShellStore } from '@renderer/app/store/shell-store';
 import { ConfirmProvider, SnackbarProvider } from '@shared/components/feedback';
+import { ChangelogDialog } from '@renderer/app/components/layout/ChangelogDialog';
 
 /**
  * Root del renderer. Monta los providers globales (tema MUI + i18n + router),
@@ -34,6 +35,7 @@ export default function App(): JSX.Element {
         <SnackbarProvider>
           <ConfirmProvider>
             <RouterProvider router={router} />
+            <ChangelogDialog />
           </ConfirmProvider>
         </SnackbarProvider>
       </ThemeProvider>
