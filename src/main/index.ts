@@ -8,6 +8,8 @@ import { createElectronProjectsService } from './projects';
 import { createElectronHubSpotConnector } from './connectors/hubspot';
 import { createElectronGoogleDriveConnector } from './connectors/google-drive';
 import { createElectronMcpService, mcpRegistry } from './mcp';
+import { createActiveContext } from './active-context';
+import { registerContextTools } from './context/mcp-tools';
 import { createElectronPropertyService } from './property-management';
 import { registerPropertyTools } from './property-management/mcp-tools';
 import { registerPlanningTools } from './property-management/planning-mcp-tools';
@@ -46,13 +48,24 @@ function registerIpcHandlers(): ReturnType<typeof createElectronMcpService> {
   const hubspot = createElectronHubSpotConnector();
   const gdrive = createElectronGoogleDriveConnector();
 
-  // Proyecto activo en la sesión MCP: el último abierto, o el más reciente al arrancar.
-  let activeProjectId =
-    projects.list().sort((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt))[0]?.id ?? '';
+  // SPEC-0018: contexto activo global (IPC + MCP); arranca con el proyecto abierto más reciente.
+  const activeContext = createActiveContext(
+    projects.list().sort((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt))[0]?.id ?? '',
+  );
+  activeContext.onChange(({ origin, ...event }) => {
+    if (origin !== 'mcp') return;
+    mainWindow?.webContents.send(IpcChannels.contextChanged, event);
+  });
 
   const mcp = createElectronMcpService({
     version: app.getVersion(),
-    getActiveProjectId: () => activeProjectId,
+    getActiveProjectId: () => activeContext.getProjectId(),
+  });
+  registerContextTools(mcpRegistry, {
+    projects,
+    hubspot,
+    activeContext,
+    hasGuidance: (projectId) => mcp.hasGuidance(projectId),
   });
 
   const properties = createElectronPropertyService({ hubspot });
@@ -103,9 +116,7 @@ function registerIpcHandlers(): ReturnType<typeof createElectronMcpService> {
   registerProjectsIpc({
     projects,
     projectFileRegistry,
-    onActiveProjectChanged: (id) => {
-      activeProjectId = id;
-    },
+    onActiveProjectChanged: (project) => activeContext.setProject(project, 'ui'),
   });
   registerHubspotIpc(hubspot);
   registerGdriveIpc({ gdrive, driveDocs });

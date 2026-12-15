@@ -120,6 +120,10 @@
     "regenerateTitle": "Regenerar el testimoni",
     "regenerateBody": "En regenerar el testimoni s'invalidarà l'actual i es tancarà tota sessió MCP activa. Vols continuar?",
     "tokenRegenerated": "Testimoni regenerat.",
+    "contextChanged": {
+      "project": "El client MCP ha canviat al projecte {{name}}.",
+      "environment": "El client MCP ha canviat l'entorn de HubSpot a {{environment}}."
+    },
     "fieldHelp": {
       "token": "Token local que els clients MCP (Claude Desktop, Cursor) fan servir per autenticar-se contra aquest servidor. Mantén-lo privat; regenera'l si es filtra."
     }
@@ -910,6 +914,10 @@
       "i1": "Revisat el desbordament del tauler de propietats",
       "i2": "Afegit l'avís d'actualització disponible",
       "i3": "Afegit aquest registre de novetats"
+    },
+    "v1_0_4": {
+      "i1": "Afegit el canvi de projecte des del client MCP",
+      "i2": "Afegit el canvi d'entorn de HubSpot des del client MCP"
     }
   }
 }

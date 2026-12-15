@@ -120,6 +120,10 @@
     "regenerateTitle": "Tokena birsortu",
     "regenerateBody": "Tokena birsortzean, oraingoa baliogabetu egingo da eta MCP saio aktibo guztiak itxiko dira. Jarraitu nahi duzu?",
     "tokenRegenerated": "Tokena birsortu da.",
+    "contextChanged": {
+      "project": "MCP bezeroak {{name}} proiektura aldatu du.",
+      "environment": "MCP bezeroak HubSpot ingurunea {{environment}} ingurunera aldatu du."
+    },
     "fieldHelp": {
       "token": "MCP bezeroek (Claude Desktop, Cursor) zerbitzari honetan autentikatzeko erabiltzen duten tokiko tokena. Mantendu pribatu; birsortu filtratzen bada."
     }
@@ -910,6 +914,10 @@
       "i1": "Propietateen paneleko gainezkatzea zuzenduta",
       "i2": "Eguneraketa eskuragarriaren abisua gehituta",
       "i3": "Nobedadeen erregistro hau gehituta"
+    },
+    "v1_0_4": {
+      "i1": "Proiektua MCP bezerotik aldatzeko aukera gehituta",
+      "i2": "HubSpot ingurunea MCP bezerotik aldatzeko aukera gehituta"
     }
   }
 }

@@ -1,5 +1,10 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IpcChannels, type RevOpsApi, type UpdaterStatus } from '@shared/types/ipc';
+import {
+  IpcChannels,
+  type ContextChangedEvent,
+  type RevOpsApi,
+  type UpdaterStatus,
+} from '@shared/types/ipc';
 import type { GoogleDriveAuthStatus } from '@shared/types/gdrive';
 
 const api: RevOpsApi = {
@@ -26,6 +31,11 @@ const api: RevOpsApi = {
   importProjectValidate: (input) => ipcRenderer.invoke(IpcChannels.projectsImportValidate, input),
   importProjectApply: (input) => ipcRenderer.invoke(IpcChannels.projectsImportApply, input),
   importProjectDialog: () => ipcRenderer.invoke(IpcChannels.projectsImportDialog),
+  onContextChanged: (callback) => {
+    const listener = (_event: IpcRendererEvent, payload: ContextChangedEvent) => callback(payload);
+    ipcRenderer.on(IpcChannels.contextChanged, listener);
+    return () => ipcRenderer.removeListener(IpcChannels.contextChanged, listener);
+  },
   hubspotSaveToken: (input) => ipcRenderer.invoke(IpcChannels.hubspotSaveToken, input),
   hubspotGetStatus: (projectId) => ipcRenderer.invoke(IpcChannels.hubspotGetStatus, projectId),
   hubspotRevokeToken: (input) => ipcRenderer.invoke(IpcChannels.hubspotRevokeToken, input),

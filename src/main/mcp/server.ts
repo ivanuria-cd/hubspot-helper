@@ -54,6 +54,8 @@ export interface McpService {
   callTool(name: string, args: unknown, sessionId: string): Promise<unknown>;
   /** Purga el acuse de guía de una sesión (al cerrarse). Expuesto para tests. */
   purgeSession(sessionId: string): void;
+  /** Indica si el proyecto ya tiene acuse de guía (SPEC-0018 §4.3). Solo lectura. */
+  hasGuidance(projectId: string): boolean;
 }
 
 export function createMcpService(deps: McpServiceDeps): McpService {
@@ -198,5 +200,6 @@ export function createMcpService(deps: McpServiceDeps): McpService {
     buildServer,
     callTool,
     purgeSession,
+    hasGuidance: (projectId: string) => guidanceAck.has(projectId),
   };
 }

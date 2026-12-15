@@ -198,7 +198,9 @@ src/renderer/features/settings-mcp/        # UI de configuración MCP
 
 - Solo `127.0.0.1` — nunca expuesto en red local ni pública.
 - Token renovable desde la UI; el token anterior se invalida inmediatamente.
-- Las tools MCP tienen acceso al proyecto activo, no a todos los proyectos.
+- Las tools MCP tienen acceso al proyecto activo, no a todos los proyectos. Excepción (SPEC-0018 §8):
+  `projects_list` expone id, nombre, descripción y portales de todos los proyectos (sin tokens), y
+  `projects_set_active` / `hubspot_set_environment` pueden cambiar el contexto activo.
 - El servidor registra en log (nivel info) qué tool fue llamada, sin registrar los datos de respuesta.
 
 ---

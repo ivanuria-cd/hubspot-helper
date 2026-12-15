@@ -26,7 +26,7 @@ import type { ProjectsService } from '../projects';
 export interface ProjectsIpcDeps {
   projects: ProjectsService;
   projectFileRegistry: SectionRegistry;
-  onActiveProjectChanged: (id: string) => void;
+  onActiveProjectChanged: (project: Project) => void;
 }
 
 export function registerProjectsIpc(deps: ProjectsIpcDeps): void {
@@ -41,8 +41,9 @@ export function registerProjectsIpc(deps: ProjectsIpcDeps): void {
   );
   ipcMain.handle(IpcChannels.projectsDelete, (_event, id: string) => projects.remove(id));
   ipcMain.handle(IpcChannels.projectsSetActive, (_event, id: string) => {
-    deps.onActiveProjectChanged(id);
-    return projects.setActive(id);
+    const project = projects.setActive(id);
+    deps.onActiveProjectChanged(project);
+    return project;
   });
 
   ipcMain.handle(IpcChannels.projectsExportDialog, async (_event, defaultName: string) => {
@@ -113,7 +114,7 @@ export function registerProjectsIpc(deps: ProjectsIpcDeps): void {
       now: new Date().toISOString(),
     });
     const saved = projects.upsert(built);
-    deps.onActiveProjectChanged(saved.id);
+    deps.onActiveProjectChanged(saved);
     return saved;
   });
 }

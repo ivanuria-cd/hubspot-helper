@@ -25,6 +25,20 @@ Zerbitzariak `x-api-key` goiburuan bidaltzen den **sarbide-token** bat eskatzen 
 
 > Tokena birsortzean, aurrekoak berehala funtzionatzeari uzten dio. Konfigurazioa berriz kopiatu beharko duzu zure bezeroan.
 
+## Proiektua edo ingurunea MCP bezerotik aldatu
+
+MCP bezeroari proiektu aktiboa edo HubSpot ingurunea (ekoizpena edo sandbox) aldatzeko eska diezaiokezu, adibidez: «aldatu Alfa proiektura» edo «pasa sandboxera».
+
+1. Bezeroak proiektu erabilgarriak eta haien ingurune aktiboa kontsultatzen ditu.
+2. Proiektua aldatzean, aplikazioak proiektu hori irekitzen du zeunden atal berean, eta abisu bat erakusten du.
+3. Ingurunea aldatzean, goiko barra eta irekitako pantailak eguneratzen dira, eta abisu bat erakusten da.
+
+> Aldaketak aplikazio osoari eragiten dio: pantailan ikusten duzunari eta konektatutako beste MCP bezeroek erabiltzen dutenari.
+
+- **Ekoizpenera** pasatzeko, bezeroak berariazko berrespena eskatu behar dizu aurretik.
+- **Config > HubSpot** atalean tokena konfiguratuta duen ingurunea bakarrik aktiba daiteke.
+- Driven eguneratu gabeko aldaketak bazenituen, aplikazioak ez dizu galderarik egiten MCP bezerotik proiektua aldatzean; aldaketak gordetzen dira eta Drive eguneratzen da proiektu hori berriro irekitzean.
+
 ## Ohiko galderak
 
 **Zerbitzaria nire sarean agerian al dago?** Ez. `127.0.0.1`-en soilik entzuten du (zure ekipoan); ez da beste gailuetatik atzigarria.

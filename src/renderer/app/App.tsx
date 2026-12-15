@@ -8,6 +8,15 @@ import { createAppRouter } from '@renderer/app/router';
 import { useShellStore } from '@renderer/app/store/shell-store';
 import { ConfirmProvider, SnackbarProvider } from '@shared/components/feedback';
 import { ChangelogDialog } from '@renderer/app/components/layout/ChangelogDialog';
+import {
+  useMcpContextSync,
+  type ContextSyncRouter,
+} from '@renderer/app/hooks/use-mcp-context-sync';
+
+function McpContextSync({ router }: { router: ContextSyncRouter }): null {
+  useMcpContextSync(router);
+  return null;
+}
 
 /**
  * Root del renderer. Monta los providers globales (tema MUI + i18n + router),
@@ -35,6 +44,7 @@ export default function App(): JSX.Element {
         <SnackbarProvider>
           <ConfirmProvider>
             <RouterProvider router={router} />
+            <McpContextSync router={router} />
             <ChangelogDialog />
           </ConfirmProvider>
         </SnackbarProvider>

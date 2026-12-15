@@ -13,6 +13,7 @@ import type {
 } from '@shared/types/project-file';
 import type {
   HubSpotConfig,
+  HubSpotEnvironment,
   HubSpotEnvironmentInput,
   HubSpotOperationResult,
   HubSpotRequest,
@@ -142,6 +143,7 @@ export const IpcChannels = {
   projectsImportValidate: 'projects:import-validate',
   projectsImportApply: 'projects:import-apply',
   projectsImportDialog: 'projects:import-dialog',
+  contextChanged: 'context:changed',
   hubspotSaveToken: 'hubspot:save-token',
   hubspotGetStatus: 'hubspot:get-status',
   hubspotRevokeToken: 'hubspot:revoke-token',
@@ -233,6 +235,11 @@ export type UpdaterStatus =
   | { state: 'downloaded'; version: string }
   | { state: 'error'; message: string };
 
+/** Cambio de contexto originado por el MCP, emitido de main al renderer (SPEC-0018 §4.2). */
+export type ContextChangedEvent =
+  | { kind: 'project'; projectId: string; projectName: string }
+  | { kind: 'environment'; projectId: string; environment: HubSpotEnvironment };
+
 /** API expuesta en `window.api` vía contextBridge. */
 export interface RevOpsApi {
   getVersion(): Promise<string>;
@@ -255,6 +262,8 @@ export interface RevOpsApi {
   importProjectValidate(input: ImportValidateInput): Promise<ImportSummary>;
   importProjectApply(input: ImportApplyInput): Promise<Project>;
   importProjectDialog(): Promise<string | null>;
+  /** Suscripción a cambios de proyecto/entorno hechos desde el MCP (SPEC-0018). */
+  onContextChanged(callback: (event: ContextChangedEvent) => void): () => void;
   hubspotSaveToken(input: HubSpotSaveTokenInput): Promise<HubSpotSaveTokenResult>;
   hubspotGetStatus(projectId: string): Promise<HubSpotConfig | null>;
   hubspotRevokeToken(input: HubSpotEnvironmentInput): Promise<HubSpotOperationResult>;

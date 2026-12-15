@@ -16,20 +16,24 @@ Crear el esqueleto del proyecto: repositorio Git, scaffolding Electron + TypeScr
 ## 2. Contexto y Decisiones de Diseño
 
 ### Toolchain
+
 - **electron-vite** como bundler: unifica la configuración de Vite para los tres procesos (main, preload, renderer) en un solo `vite.config.ts`.
 - **electron-builder** para empaquetado y distribución. El auto-updater (`electron-updater`) se integra con el canal de releases de GitHub (u otro proveedor configurable).
 - **Pnpm** como gestor de paquetes: workspaces, instalación determinista, menor footprint que npm.
 
 ### Seguridad Electron
+
 - `contextIsolation: true`, `nodeIntegration: false` en todas las ventanas.
 - El preload expone únicamente las APIs necesarias vía `contextBridge`.
 - `webSecurity: true` en producción.
 
 ### Tema MUI
+
 - Se crea un tema MUI custom (`createTheme`) que mapea los tokens CD directamente a los slots de MUI (`palette`, `typography`, `shape`, `components`).
 - Los colores semánticos de MUI (`primary`, `secondary`, `error`, etc.) se reasignan a la paleta CD para que todos los componentes MUI respeten la marca sin overrides adicionales.
 
 ### Auto-update
+
 - Configurado para buscar actualizaciones al inicio. El usuario ve un banner no intrusivo cuando hay update disponible.
 - Descarga en background; instalación al cerrar o a petición del usuario.
 - Publicación de releases vía `electron-builder` con provider `github` (`ivanuria-cd/hubspot-helper`). Scripts `release:win` / `release:mac` (`electron-builder --<plataforma> --publish always`) que construyen, generan los metadatos (`latest.yml` / `latest-mac.yml`) y suben un release en borrador a GitHub. Requieren `GH_TOKEN` con permiso sobre el repo. El borrador se publica manualmente en GitHub; `electron-updater` compara contra la `version` de `package.json`.
@@ -108,6 +112,7 @@ revops-app/
 ## 5. Contratos / Configuración
 
 ### electron-builder.yml (estructura mínima)
+
 ```yaml
 appId: com.clouddistrict.revops
 productName: RevOps Assistant
@@ -126,6 +131,7 @@ linux:
 ```
 
 ### Tema MUI — Palette (palette.ts)
+
 ```typescript
 export const cdPalette = {
   bgDark:      '#090017',
@@ -146,11 +152,12 @@ text:      { primary: '#14072B', secondary: '#7F7790' }
 ```
 
 ### IPC Channels (preload/index.ts)
-| Canal | Dirección | Descripción |
-|-------|-----------|-------------|
-| `app:get-version` | renderer → main | Devuelve versión actual |
-| `updater:check` | renderer → main | Fuerza comprobación de updates |
-| `updater:status` | main → renderer | Estado del update (evento) |
+
+| Canal             | Dirección       | Descripción                    |
+| ----------------- | --------------- | ------------------------------ |
+| `app:get-version` | renderer → main | Devuelve versión actual        |
+| `updater:check`   | renderer → main | Fuerza comprobación de updates |
+| `updater:status`  | main → renderer | Estado del update (evento)     |
 
 ---
 
@@ -164,22 +171,24 @@ text:      { primary: '#14072B', secondary: '#7F7790' }
 6. **Aplicar tema en App.tsx** — `ThemeProvider` + `CssBaseline`
 7. **Configurar i18next** — instancia con detección de idioma del SO, fallback a `es`, namespaces por feature; estructura de carpeta `locales/{es,ca,eu,en}/`; envolver App con `I18nextProvider`; selector de idioma en el header global (ver SPEC-0002) con persistencia en electron-store
 8. **Configurar electron-builder** — `electron-builder.yml`, scripts en package.json
-8. **Implementar updater.ts** — check-on-launch, eventos IPC hacia renderer
-9. **Crear estructura de carpetas** con READMEs
-10. **Crear documentación inicial** — `doc/instalacion.md`, `doc/arquitectura.md`
-11. **Verificar build** — `pnpm build` sin errores en las tres plataformas (CI matrix)
-12. **Commit** — `feat(foundation): scaffolding inicial Electron + React + MUI CD theme`
+9. **Implementar updater.ts** — check-on-launch, eventos IPC hacia renderer
+10. **Crear estructura de carpetas** con READMEs
+11. **Crear documentación inicial** — `doc/instalacion.md`, `doc/arquitectura.md`
+12. **Verificar build** — `pnpm build` sin errores en las tres plataformas (CI matrix)
+13. **Commit** — `feat(foundation): scaffolding inicial Electron + React + MUI CD theme`
 
 ---
 
 ## 7. Tests Requeridos
 
 ### Unitarios
+
 - `theme/palette.spec.ts` — los tokens CD están correctamente mapeados al tema MUI (ningún color hardcodeado fuera de la paleta)
 - `main/updater.spec.ts` — los eventos IPC del updater se emiten con el payload correcto
 - `i18n/config.spec.ts` — la instancia i18next carga correctamente los cuatro locales; el fallback a `es` funciona cuando una clave no existe en otro idioma
 
 ### Funcionales
+
 - `app-launch.spec.ts` — la app arranca sin errores, la ventana principal es visible
 - `a11y-baseline.spec.ts` — axe-core no reporta violaciones WCAG 2.1 AA en la ventana principal al arrancar
 
@@ -195,8 +204,8 @@ text:      { primary: '#14072B', secondary: '#7F7790' }
 
 ## 9. Criterios de Aceptación
 
-- [ ] `pnpm dev` arranca la app en modo desarrollo sin errores *(requiere `pnpm install` en la máquina del usuario)*
-- [ ] `pnpm build` genera paquetes para macOS y Windows sin errores *(idem)*
+- [ ] `pnpm dev` arranca la app en modo desarrollo sin errores _(requiere `pnpm install` en la máquina del usuario)_
+- [ ] `pnpm build` genera paquetes para macOS y Windows sin errores _(idem)_
 - [x] El tema MUI refleja la paleta CD (sin colores fuera de paleta) — verificado por `palette.spec.ts` (en verde)
 - [x] El sistema de auto-update detecta y notifica actualizaciones — lógica implementada; eventos IPC verificados por `updater.spec.ts`. La detección real requiere un release publicado en GitHub.
 - [x] El selector de idioma cambia la UI entre es / ca / eu / en sin reiniciar — `LanguageSwitcher` + i18next implementados; verificado por `i18n/config.spec.ts`. En SPEC-0002 el componente se monta en el header global (TopBar + hero de bienvenida), disponible en todo el programa.
@@ -226,10 +235,10 @@ Desviaciones respecto al SPEC, justificadas:
 
 ### Canales IPC añadidos (no previstos en §5)
 
-| Canal | Dirección | Descripción |
-|-------|-----------|-------------|
+| Canal                   | Dirección       | Descripción                        |
+| ----------------------- | --------------- | ---------------------------------- |
 | `settings:get-language` | renderer → main | Idioma persistido (electron-store) |
-| `settings:set-language` | renderer → main | Persiste el idioma elegido |
+| `settings:set-language` | renderer → main | Persiste el idioma elegido         |
 
 ## 11. Icono de la aplicación (IMPLEMENTADO, 2026-07-02)
 
@@ -317,3 +326,7 @@ publica con el tag `v1.0.3` (SPEC-0017).
 **13.8 Fuera de alcance — mantenimiento manual.** Las notas **no** se generan desde los commits ni desde el cuerpo de
 la Release de GitHub, y `release.yml` (SPEC-0017) no se toca. Cada versión nueva añade a mano su entrada en
 `changelog.ts` y sus claves en los 7 locales; el texto del diálogo y el de la Release en GitHub son independientes.
+
+**13.9 Versión 1.0.4 (2026-12-15).** `package.json` y `package-lock.json` 1.0.3 → 1.0.4. Novedades registradas
+(`changelog.v1_0_4.i1`/`i2`): cambio de proyecto y cambio de entorno de HubSpot desde el cliente MCP (SPEC-0018). La
+release se publica con el tag `v1.0.4` (SPEC-0017).

@@ -25,6 +25,20 @@ El servidor exige un **token de acceso** que viaja en la cabecera `x-api-key`. E
 
 > Al regenerar el token, el anterior deja de funcionar de inmediato. Tendrás que volver a copiar la configuración en tu cliente.
 
+## Cambiar de proyecto o de entorno desde el cliente MCP
+
+Puedes pedir al cliente MCP que cambie el proyecto activo o el entorno de HubSpot (producción o sandbox), por ejemplo: «cambia al proyecto Alfa» o «pasa a sandbox».
+
+1. El cliente consulta los proyectos disponibles y su entorno activo.
+2. Al cambiar de proyecto, la app abre ese proyecto en la misma sección en la que estabas y muestra un aviso.
+3. Al cambiar de entorno, la barra superior y las pantallas abiertas se actualizan y se muestra un aviso.
+
+> El cambio afecta a toda la app: lo que ves en pantalla y lo que usan otros clientes MCP conectados.
+
+- Para pasar a **producción**, el cliente debe pedirte confirmación expresa antes de hacerlo.
+- Solo se puede activar un entorno que ya tenga su token configurado en **Config > HubSpot**.
+- Si tenías cambios sin actualizar en Drive, la app no te pregunta al cambiar de proyecto desde el cliente MCP; los cambios se conservan y Drive se actualiza al volver a abrir ese proyecto.
+
 ## Preguntas frecuentes
 
 **¿El servidor está expuesto en mi red?** No. Escucha únicamente en `127.0.0.1` (tu propio equipo); no es accesible desde otros dispositivos.

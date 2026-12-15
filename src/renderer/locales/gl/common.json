@@ -125,6 +125,10 @@
     "regenerateTitle": "Rexenerar token",
     "regenerateBody": "Ao rexenerar o token invalidarase o actual e pecharase toda sesión MCP activa. Continuar?",
     "tokenRegenerated": "Token rexenerado.",
+    "contextChanged": {
+      "project": "O cliente MCP cambiou ao proxecto {{name}}.",
+      "environment": "O cliente MCP cambiou a contorna de HubSpot a {{environment}}."
+    },
     "fieldHelp": {
       "token": "Token local que os clientes MCP (Claude Desktop, Cursor) usan para autenticarse contra este servidor. Manténo privado; rexenérao se se filtra."
     }
@@ -910,6 +914,10 @@
       "i1": "Revisado o desbordamento do panel de propiedades",
       "i2": "Engadido o aviso de actualización dispoñible",
       "i3": "Engadido este rexistro de novidades"
+    },
+    "v1_0_4": {
+      "i1": "Engadido o cambio de proxecto desde o cliente MCP",
+      "i2": "Engadido o cambio de contorna de HubSpot desde o cliente MCP"
     }
   }
 }

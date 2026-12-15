@@ -120,6 +120,10 @@
     "regenerateTitle": "Regenerate token",
     "regenerateBody": "Regenerating the token invalidates the current one and ends every active MCP session. Continue?",
     "tokenRegenerated": "Token regenerated.",
+    "contextChanged": {
+      "project": "The MCP client switched to project {{name}}.",
+      "environment": "The MCP client switched the HubSpot environment to {{environment}}."
+    },
     "fieldHelp": {
       "token": "Local token that MCP clients (Claude Desktop, Cursor) use to authenticate against this server. Keep it private; regenerate it if it leaks."
     }
@@ -910,6 +914,10 @@
       "i1": "Fixed overflow in the properties panel",
       "i2": "Added the update-available notice",
       "i3": "Added this changelog window"
+    },
+    "v1_0_4": {
+      "i1": "Added project switching from the MCP client",
+      "i2": "Added HubSpot environment switching from the MCP client"
     }
   }
 }

@@ -30,23 +30,37 @@ import { mcpRegistry } from '@main/mcp';
 mcpRegistry.register({
   name: 'hubspot_get_contacts',
   description: 'Obtiene contactos de HubSpot con filtros opcionales',
-  inputSchema: { type: 'object', properties: { /* ... */ } },
+  inputSchema: {
+    type: 'object',
+    properties: {
+      /* ... */
+    },
+  },
   featureKey: 'hubspot-contacts',
   requiredScopes: ['crm.objects.contacts.read'],
   handler: async (input, ctx) => {
     // ctx.projectId = proyecto activo en la sesión MCP
-    return { /* ... */ };
+    return {
+      /* ... */
+    };
   },
 });
 ```
 
 Este SPEC no registra ninguna tool de negocio. Solo añade `mcp_health` (featureKey `mcp-core`), una tool de diagnóstico que devuelve el proyecto activo y un timestamp.
 
+## Contexto activo (SPEC-0018)
+
+El proyecto activo lo provee `src/main/active-context.ts` (compartido por IPC y MCP). Las tools de
+`src/main/context/mcp-tools.ts` (featureKey `context`) permiten consultarlo y cambiarlo:
+`projects_list`, `projects_set_active`, `hubspot_get_environment` y `hubspot_set_environment` (con gate de
+guía y `confirmProduction` para pasar a producción). Los cambios se emiten al renderer por `context:changed`.
+
 ## Seguridad
 
 - El servidor HTTP/SSE escucha **solo en `127.0.0.1`**.
 - Autenticación por token local generado en el arranque y almacenado en electron-store; renovable desde la UI (invalida el anterior).
-- Las tools acceden únicamente al proyecto activo (`McpContext.projectId`).
+- Las tools acceden únicamente al proyecto activo (`McpContext.projectId`). Excepción: `projects_list` lista nombre y portales de todos los proyectos, sin tokens (SPEC-0018 §8).
 - El log de info registra qué tool se llamó, nunca los datos de respuesta.
 
 ## Configuración del cliente

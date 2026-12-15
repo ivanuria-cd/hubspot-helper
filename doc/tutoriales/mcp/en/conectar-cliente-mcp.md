@@ -25,6 +25,20 @@ The server requires an **access token** that travels in the `x-api-key` header. 
 
 > When you regenerate the token, the previous one stops working immediately. You'll have to copy the configuration into your client again.
 
+## Switch project or environment from the MCP client
+
+You can ask the MCP client to change the active project or the HubSpot environment (production or sandbox), for example: "switch to project Alfa" or "move to sandbox".
+
+1. The client checks the available projects and their active environment.
+2. When the project changes, the app opens that project in the same section you were in and shows a notice.
+3. When the environment changes, the top bar and the open screens refresh and a notice is shown.
+
+> The change applies to the whole app: what you see on screen and what other connected MCP clients use.
+
+- To move to **production**, the client must ask for your explicit confirmation first.
+- Only an environment that already has its token set up in **Config > HubSpot** can be activated.
+- If you had changes not yet updated in Drive, the app does not ask you when the project is switched from the MCP client; the changes are kept and Drive is updated when you reopen that project.
+
 ## FAQ
 
 **Is the server exposed on my network?** No. It listens only on `127.0.0.1` (your own machine); it is not reachable from other devices.

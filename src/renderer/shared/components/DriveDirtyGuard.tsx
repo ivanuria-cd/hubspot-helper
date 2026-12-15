@@ -52,8 +52,12 @@ export function DriveDirtyGuard({
 
   const blocker = useBlocker(
     useCallback<BlockerFunction>(
+      // SPEC-0018 D5: el cambio de proyecto desde el MCP no se bloquea; Drive se reconcilia al reabrir.
       ({ currentLocation, nextLocation }) =>
-        dirty && !skip && currentLocation.pathname !== nextLocation.pathname,
+        dirty &&
+        !skip &&
+        currentLocation.pathname !== nextLocation.pathname &&
+        (nextLocation.state as { fromMcp?: boolean } | null)?.fromMcp !== true,
       [dirty, skip],
     ),
   );

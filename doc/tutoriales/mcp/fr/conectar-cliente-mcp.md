@@ -25,6 +25,20 @@ Le serveur exige un **jeton d'accès** qui voyage dans l'en-tête `x-api-key`. L
 
 > Lors de la régénération du jeton, le précédent cesse de fonctionner immédiatement. Vous devrez recopier la configuration dans votre client.
 
+## Changer de projet ou d'environnement depuis le client MCP
+
+Vous pouvez demander au client MCP de changer le projet actif ou l'environnement HubSpot (production ou sandbox), par exemple : « passe au projet Alfa » ou « bascule sur sandbox ».
+
+1. Le client consulte les projets disponibles et leur environnement actif.
+2. Lors d'un changement de projet, l'app ouvre ce projet dans la même section que celle où vous étiez et affiche un avis.
+3. Lors d'un changement d'environnement, la barre supérieure et les écrans ouverts sont actualisés et un avis s'affiche.
+
+> Le changement s'applique à toute l'app : ce que vous voyez à l'écran et ce qu'utilisent les autres clients MCP connectés.
+
+- Pour passer en **production**, le client doit d'abord vous demander une confirmation explicite.
+- Seul un environnement dont le jeton est déjà configuré dans **Config > HubSpot** peut être activé.
+- Si vous aviez des modifications non mises à jour dans Drive, l'app ne vous demande rien lors d'un changement de projet depuis le client MCP ; les modifications sont conservées et Drive est mis à jour à la réouverture de ce projet.
+
 ## Questions fréquentes
 
 **Le serveur est-il exposé sur mon réseau ?** Non. Il écoute uniquement sur `127.0.0.1` (votre propre machine) ; il n'est pas accessible depuis d'autres appareils.
